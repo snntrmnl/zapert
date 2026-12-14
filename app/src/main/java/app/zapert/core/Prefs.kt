@@ -35,6 +35,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("autostart", true)
         set(v) = sp.edit { putBoolean("autostart", v) }
 
+    /** "zapert is on" notification with a Stop button while it runs. */
+    var notification: Boolean
+        get() = sp.getBoolean("notification", true)
+        set(v) = sp.edit { putBoolean("notification", v) }
+
+    /** The notification permission was asked once (Android 13+): after that, only from settings. */
+    var notificationAsked: Boolean
+        get() = sp.getBoolean("notification_asked", false)
+        set(v) = sp.edit { putBoolean("notification_asked", v) }
+
     /** Last state the user asked for (used by autostart). */
     var wantRunning: Boolean
         get() = sp.getBoolean("want_running", false)

@@ -26,8 +26,21 @@ object Controller {
     private val _version = MutableStateFlow(0L)
     val version: StateFlow<Long> = _version.asStateFlow()
 
-    private suspend fun <T> op(block: suspend () -> T): T =
-        scope.async { mutex.withLock { try { block() } finally { _version.value++ } } }.await()
+    private suspend fun <T> op(context: Context?, block: suspend () -> T): T =
+        scope.async {
+            mutex.withLock {
+                try {
+                    block()
+                } finally {
+                    // the shade notification follows the real state after every change
+                    if (context != null) runCatching { StatusNotification.sync(context, Zapret.status()) }
+                    _version.value++
+                }
+            }
+        }.await()
+
+    /** Notification setting changed: show or remove it for the current state. */
+    suspend fun syncNotification(context: Context) = op(context.applicationContext) {}
 
     /** Copies new files after an app update. If zapert runs, it is stopped and restarted around it. */
     private suspend fun ensureDeployedLocked(context: Context): Boolean {
@@ -39,10 +52,10 @@ object Controller {
         return ok
     }
 
-    suspend fun ensureDeployed(context: Context): Boolean = op { ensureDeployedLocked(context.applicationContext) }
+    suspend fun ensureDeployed(context: Context): Boolean = op(null) { ensureDeployedLocked(context.applicationContext) }
 
     /** Starts (or restarts) with the strategy and mode saved in [Prefs]. */
-    suspend fun start(context: Context): Zapret.Outcome = op {
+    suspend fun start(context: Context): Zapret.Outcome = op(context.applicationContext) {
         val app = context.applicationContext
         val prefs = Prefs(app)
         if (!ensureDeployedLocked(app)) return@op Zapret.Outcome(false, Zapret.Failure.Deploy)
@@ -51,14 +64,14 @@ object Controller {
         r
     }
 
-    suspend fun stop(context: Context): Zapret.Outcome = op {
+    suspend fun stop(context: Context): Zapret.Outcome = op(context.applicationContext) {
         val prefs = Prefs(context.applicationContext)
         prefs.wantRunning = false
         Zapret.stop()
     }
 
     /** Tile: flips the real state. Does nothing if the state cannot be read. */
-    suspend fun toggle(context: Context): Zapret.Outcome? = op {
+    suspend fun toggle(context: Context): Zapret.Outcome? = op(context.applicationContext) {
         val app = context.applicationContext
         val prefs = Prefs(app)
         when (Zapret.status()) {
@@ -75,30 +88,61 @@ object Controller {
      * Restarts with the current prefs only if zapert is running right now (strategy, mode or list
      * changed). Returns null when it was not running, so nothing had to be applied.
      */
-    suspend fun applyIfRunning(context: Context): Zapret.Outcome? = op {
+    suspend fun applyIfRunning(context: Context): Zapret.Outcome? = op(context.applicationContext) {
         if (Zapret.status() !is Zapret.Status.Running) return@op null
         val prefs = Prefs(context.applicationContext)
         Zapret.start(prefs.strategyId, prefs.youtubeWs).also { prefs.wantRunning = it.ok }
     }
 
-    /** Saves the user list, then applies it if zapert runs. */
-    suspend fun saveDomains(context: Context, entries: List<String>): Pair<Boolean, Zapret.Outcome?> = op {
-        if (!Zapret.writeUserDomains(entries)) return@op false to null
-        if (Zapret.status() !is Zapret.Status.Running) return@op true to null
-        val prefs = Prefs(context.applicationContext)
-        true to Zapret.start(prefs.strategyId, prefs.youtubeWs).also { prefs.wantRunning = it.ok }
+    /**
+     * Result of [editDomains]. [list] is the list as read back from disk (null if it could not be read);
+     * [applied] is the reload/restart of a running zapert, null if it was not running.
+     */
+    data class DomainEdit(
+        val list: List<String>?,
+        val readFailed: Boolean = false,
+        val writeFailed: Boolean = false,
+        val applied: Zapret.Outcome? = null,
+    )
+
+    /**
+     * Read, change, write the user list in one step under the lock: the change is applied to what is
+     * on disk right now, never to an old copy shown on screen, so a failed read can never cost entries.
+     * A running nfqws2 re-reads the lists (no restart: YouTube WS connections keep their state).
+     */
+    suspend fun editDomains(context: Context, change: (List<String>) -> List<String>): DomainEdit = op(context.applicationContext) {
+        val current = Zapret.readUserDomains() ?: return@op DomainEdit(null, readFailed = true)
+        val next = change(current)
+        if (next == current) return@op DomainEdit(current)
+        if (!Zapret.writeUserDomains(next)) return@op DomainEdit(Zapret.readUserDomains(), writeFailed = true)
+        val saved = Zapret.readUserDomains()
+        if (Zapret.status() !is Zapret.Status.Running) return@op DomainEdit(saved)
+        var applied = Zapret.reload()
+        if (!applied.ok && applied.failure != Zapret.Failure.Busy) {
+            val prefs = Prefs(context.applicationContext)
+            applied = Zapret.start(prefs.strategyId, prefs.youtubeWs).also { prefs.wantRunning = it.ok }
+        }
+        DomainEdit(saved, applied = applied)
     }
 
-    /** After boot: start only if the user still wants it and it is not running yet. */
-    suspend fun autostart(context: Context): Zapret.Outcome? = op {
+    /**
+     * After boot: start only if the user still wants it and it is not running yet. null = nothing to do.
+     * Root or status not available yet (the root manager starts late) is a temporary failure, and a
+     * failed attempt never clears [Prefs.wantRunning]: that is the user's wish, not the last result.
+     */
+    suspend fun autostart(context: Context): Zapret.Outcome? = op(context.applicationContext) {
         val app = context.applicationContext
         val prefs = Prefs(app)
         if (!prefs.autostart || !prefs.wantRunning) return@op null
-        if (!Root.available()) return@op null
-        if (Zapret.status() !is Zapret.Status.Stopped) return@op null
+        if (!Root.available()) return@op Zapret.Outcome(false, Zapret.Failure.Root)
+        when (Zapret.status()) {
+            is Zapret.Status.Running -> return@op null
+            is Zapret.Status.Unknown -> return@op Zapret.Outcome(false, Zapret.Failure.Busy)
+            Zapret.Status.Stopped -> Unit
+        }
         if (!ensureDeployedLocked(app)) return@op Zapret.Outcome(false, Zapret.Failure.Deploy)
-        Zapret.start(prefs.strategyId, prefs.youtubeWs).also { prefs.wantRunning = it.ok }
+        Zapret.start(prefs.strategyId, prefs.youtubeWs)
     }
 
-    suspend fun disableModule(): Boolean = op { Zapret.disableModule() }
+    suspend fun disableModule(): Boolean = op(null) { Zapret.disableModule() }
 }

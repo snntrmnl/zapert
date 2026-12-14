@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tile_off">Выключен</string>
+    <string name="tile_starting">Включается…</string>
+    <string name="tile_stopping">Выключается…</string>
+    <string name="tile_failed">Не удалось, открой приложение</string>
+    <string name="tile_no_root">Нет доступа к root</string>
     <string name="err_deploy">Не удалось скопировать файлы zapret (нет root?)</string>
+    <string name="credit_role_libs">Библиотеки внутри nfqws2</string>
     <string name="credit_role_engine">Движок обхода DPI</string>
     <string name="credit_role_strategies">Стратегии, lua-скрипты и списки доменов</string>
     <string name="credit_role_app">Код приложения, написан с помощью ИИ</string>
@@ -86,6 +91,16 @@
     <string name="behavior">Обход</string>
     <string name="autostart">Автозапуск</string>
     <string name="autostart_hint">Возобновлять обход после перезагрузки.</string>
+    <string name="notification">Уведомление</string>
+    <string name="notification_hint">Показывать в шторке, пока обход работает, с кнопкой «Остановить».</string>
+    <string name="qs_tile">Плитка в быстрых настройках</string>
+    <string name="qs_tile_hint">Включать и выключать обход из шторки.</string>
+    <string name="qs_tile_already">Плитка уже есть в быстрых настройках.</string>
+    <string name="qs_tile_manual">Открой быстрые настройки, нажми карандаш и перетащи плитку zapert.</string>
+    <string name="notif_channel">Состояние обхода</string>
+    <string name="notif_title">zapert работает</string>
+    <string name="notif_text_ws">%1$s · YouTube WS</string>
+    <string name="notif_stop">Остановить</string>
     <string name="conflict">Конфликт с модулем</string>
     <string name="conflict_hint">В менеджере root включён старый модуль %1$s. Вместе с приложением он будет обрабатывать трафик дважды.</string>
     <string name="disable_module">Отключить модуль</string>

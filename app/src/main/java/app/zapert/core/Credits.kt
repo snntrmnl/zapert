@@ -11,8 +11,9 @@ object Credits {
 
     val items = listOf(
         Item("zapret2 / nfqws2", "bol-van", R.string.credit_role_engine, "https://github.com/bol-van/zapret2", "licenses/zapret2-LICENSE.txt"),
+        Item("LuaJIT, libmnl, libnfnetlink, libnetfilter_queue", "Mike Pall, OpenResty, netfilter.org", R.string.credit_role_libs, "https://github.com/bol-van/zapret2/tree/v1.0.7", "licenses/nfqws2-libraries-LICENSES.txt"),
         Item("zapret-discord-youtube", "Flowseal", R.string.credit_role_strategies, "https://github.com/Flowseal/zapret-discord-youtube", "licenses/zapret-discord-youtube-LICENSE.txt"),
-        Item("zapert", "trmnlsnnt", R.string.credit_role_owner, "https://github.com/trmnlsnnt", null),
+        Item("zapert", "snntrmnl", R.string.credit_role_owner, "https://github.com/snntrmnl", null),
         Item("zapert", "Claude", R.string.credit_role_app, null, null),
     )
 
@@ -21,7 +22,7 @@ object Credits {
         val author: String,
         @StringRes val role: Int,
         val url: String?,
-        /** Asset path of the license text (MIT), null for the app itself. */
+        /** Asset path of the license text, null for the app itself. */
         val licenseAsset: String?,
     )
 

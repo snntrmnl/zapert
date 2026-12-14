@@ -3,7 +3,12 @@
     <!-- Default language: English. Russian is in values-ru. -->
     <string name="app_name" translatable="false">zapert</string>
     <string name="tile_off">Off</string>
+    <string name="tile_starting">Turning on…</string>
+    <string name="tile_stopping">Turning off…</string>
+    <string name="tile_failed">Failed, open the app</string>
+    <string name="tile_no_root">No root access</string>
     <string name="err_deploy">Could not copy zapret files (no root access?)</string>
+    <string name="credit_role_libs">Libraries inside nfqws2</string>
     <string name="credit_role_engine">DPI bypass engine</string>
     <string name="credit_role_strategies">Strategies, lua scripts and domain lists</string>
     <string name="credit_role_app">App code, written with AI</string>
@@ -98,6 +103,16 @@
     <string name="behavior">Bypass</string>
     <string name="autostart">Start on boot</string>
     <string name="autostart_hint">Resume the bypass after a restart.</string>
+    <string name="notification">Notification</string>
+    <string name="notification_hint">Show in the shade while the bypass runs, with a Stop button.</string>
+    <string name="qs_tile">Quick Settings tile</string>
+    <string name="qs_tile_hint">Turn the bypass on and off from the shade.</string>
+    <string name="qs_tile_already">The tile is already in Quick Settings.</string>
+    <string name="qs_tile_manual">Open Quick Settings, tap the pencil and drag the zapert tile in.</string>
+    <string name="notif_channel">Bypass status</string>
+    <string name="notif_title">zapert is on</string>
+    <string name="notif_text_ws">%1$s · YouTube WS</string>
+    <string name="notif_stop">Stop</string>
     <string name="conflict">Module conflict</string>
     <string name="conflict_hint">The old %1$s module is enabled in your root manager. Running both will process traffic twice.</string>
     <string name="disable_module">Disable module</string>

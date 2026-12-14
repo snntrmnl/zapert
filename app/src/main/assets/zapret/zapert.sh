@@ -4,6 +4,7 @@
 #   zapert.sh stop                               last line: OK | FAIL <reason>
 #   zapert.sh status                             last line: STATE running <pid> <sid> <ws> <since> | STATE stopped
 #   zapert.sh stats                              last line: packets handled by the rules (decimal)
+#   zapert.sh reload                             last line: OK | FAIL <reason>  (re-read lists, keep connections)
 # Any other last line means the command itself failed: callers must treat it as "unknown".
 
 DIR=/data/adb/zapert
@@ -43,7 +44,7 @@ record() { echo "$1 $(starttime "$1")" > "$2"; }
 # alive_rec <file> <kind>: the recorded process still exists and is what we started
 alive_rec() {
 	[ -f "$1" ] || return 1
-	read -r P T < "$1" 2>/dev/null || return 1
+	{ read -r P T < "$1"; } 2>/dev/null || return 1
 	[ -n "$P" ] && [ -n "$T" ] && [ "$(starttime "$P")" = "$T" ] || return 1
 	case "$2" in
 		nfqws) case "$(readlink "/proc/$P/exe" 2>/dev/null)" in "$NFQWS"|"$NFQWS (deleted)") return 0 ;; esac; return 1 ;;
@@ -63,21 +64,27 @@ our_nfqws_pids() {
 
 # ---------- lock: one control command at a time (app, tile, boot job, update) ----------
 
+# The holder is "<pid> <starttime>": a pid alone may belong to another process after a reboot.
+# A lock without a holder record older than 5 s is from a command that died right after mkdir.
 lock() {
 	i=0
 	while ! mkdir "$LOCK" 2>/dev/null; do
-		H=$(cat "$LOCK/pid" 2>/dev/null)
-		# holder died (crash, reboot): take over
-		if [ -n "$H" ] && ! kill -0 "$H" 2>/dev/null; then rm -rf "$LOCK"; continue; fi
+		if { read -r H HT < "$LOCK/pid"; } 2>/dev/null && [ -n "$H" ]; then
+			[ "$(starttime "$H")" = "$HT" ] || { rm -rf "$LOCK"; continue; }
+		else
+			M=$(stat -c %Y "$LOCK" 2>/dev/null) || continue
+			[ $(($(date +%s) - M)) -gt 5 ] && { rm -rf "$LOCK"; continue; }
+		fi
 		i=$((i + 1)); [ $i -gt 150 ] && return 1  # 15 s
 		sleep 0.1
 	done
-	echo $$ > "$LOCK/pid"
 	trap 'rm -rf "$LOCK"' EXIT
+	record $$ "$LOCK/pid"
 }
 
 # ---------- iptables ----------
-# Only the phone's own traffic (OUTPUT/INPUT). Only the first packets of a connection go to nfqws2
+# Only the phone's own traffic (OUTPUT/INPUT), not what goes through a VPN tunnel (tun*): inside the
+# tunnel it would be wasted work, the VPN's own outer packets are still handled. Only the first packets of a connection go to nfqws2
 # (connbytes), except with YouTube WS on: its wssize_compensate has to fix the TCP window of EVERY
 # outgoing packet of a googlevideo connection, so outgoing TCP 443 is then queued whole (costs CPU).
 
@@ -91,12 +98,16 @@ rules_v() {
 	CB_IN="-m connbytes --connbytes-dir=reply --connbytes-mode=packets --connbytes 1:$PKT_IN"
 	{ $IPT -N $CH_OUT || $IPT -F $CH_OUT; } 2>>"$LOG" || return 1
 	{ $IPT -N $CH_IN || $IPT -F $CH_IN; } 2>>"$LOG" || return 1
+	$IPT -A $CH_OUT -o tun+ -j RETURN 2>>"$LOG" || return 1
+	$IPT -A $CH_IN -i tun+ -j RETURN 2>>"$LOG" || return 1
 	if [ "$WS" = "1" ]; then
 		$IPT -A $CH_OUT $NOMARK -p tcp --dport 443 $JNFQ 2>>"$LOG" || return 1
 	fi
 	if $IPT -A $CH_OUT $NOMARK -p tcp -m multiport --dports $PORTS_TCP $CB_OUT $JNFQ 2>>"$LOG"; then
 		$IPT -A $CH_OUT $NOMARK -p udp -m multiport --dports $PORTS_UDP $CB_OUT $JNFQ 2>>"$LOG" || return 1
 		$IPT -A $CH_IN -p tcp -m multiport --sports $PORTS_TCP $CB_IN $JNFQ 2>>"$LOG" || return 1
+	elif $T -m connbytes -h >/dev/null 2>&1; then
+		return 1  # connbytes exists, the rule failed for another reason (xtables lock...): do not guess
 	else
 		# no connbytes in this kernel: queue everything on these ports (more CPU, still works)
 		log "$T: connbytes нет, правила без ограничения пакетов"
@@ -104,8 +115,11 @@ rules_v() {
 		$IPT -A $CH_OUT $NOMARK -p udp -m multiport --dports $PORTS_UDP $JNFQ 2>>"$LOG" || return 1
 		$IPT -A $CH_IN -p tcp -m multiport --sports $PORTS_TCP --tcp-flags SYN,ACK SYN,ACK $JNFQ 2>>"$LOG" || return 1
 	fi
-	$IPT -I OUTPUT -j $CH_OUT 2>>"$LOG" || return 1
-	$IPT -I INPUT -j $CH_IN 2>>"$LOG" || return 1
+	# Appended, not inserted first: a queued packet that nfqws2 accepts skips the REST of the chain,
+	# and the system has its own mangle rules there (connmark for routing, QoS marks).
+	# INPUT before OUTPUT: the SYN-ACK of the first queued SYN must not slip past.
+	$IPT -A INPUT -j $CH_IN 2>>"$LOG" || return 1
+	$IPT -A OUTPUT -j $CH_OUT 2>>"$LOG" || return 1
 	log "$T: правила добавлены"
 }
 
@@ -117,8 +131,16 @@ rules_del_v() {
 	for C in $CH_OUT $CH_IN; do
 		if $IPT -S $C >/dev/null 2>&1; then $IPT -F $C 2>>"$LOG"; $IPT -X $C 2>>"$LOG"; fi
 	done
-	# verify: nothing of ours may remain
-	! $IPT -S $CH_OUT >/dev/null 2>&1 && ! $IPT -S $CH_IN >/dev/null 2>&1
+	# verify: nothing of ours may remain. Only "no such chain" proves it; a failed read (xtables lock,
+	# denied) proves nothing and counts as failure.
+	chain_gone "$IPT" $CH_OUT && chain_gone "$IPT" $CH_IN
+}
+
+chain_gone() {
+	CG_OUT=$($1 -S $2 2>&1) && return 1
+	case "$CG_OUT" in *"No chain"*|*"does not exist"*) return 0 ;; esac
+	log "проверка цепочки $2: $CG_OUT"
+	return 1
 }
 
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -172,7 +194,7 @@ launch() {
 watchdog() {
 	SID=$1; WSOPT=$2; NFQ_PID=
 	trap '' HUP
-	trap '[ -n "$NFQ_PID" ] && kill $NFQ_PID 2>/dev/null; rm -f "$PIDFILE" "$WDFILE"; exit 0' TERM
+	trap '[ -n "$NFQ_PID" ] && kill $NFQ_PID 2>/dev/null; rm_own; exit 0' TERM
 	record $$ "$WDFILE"
 	if ! launch "$SID" "$WSOPT"; then echo fail > "$READY"; rm -f "$WDFILE"; exit 1; fi
 	sleep 2
@@ -184,7 +206,8 @@ watchdog() {
 	RESTARTS=""
 	while :; do
 		wait $NFQ_PID
-		[ -f "$STATEFILE" ] || break
+		NFQ_PID=  # collected: the number may be reused, never signal it again
+		mine || break
 		NOW=$(date +%s); KEEP=""
 		for X in $RESTARTS; do [ $((NOW - X)) -lt 300 ] && KEEP="$KEEP $X"; done
 		RESTARTS="$KEEP $NOW"
@@ -196,9 +219,22 @@ watchdog() {
 		fi
 		log "сторож: nfqws2 завершился, перезапуск ($#)"
 		sleep 2
-		[ -f "$STATEFILE" ] || break
+		mine || break
 		launch "$SID" "$WSOPT" || { rm -f "$STATEFILE"; rules_del; break; }
 	done
+	rm_own
+}
+
+# watchdog only: zapert should still run with OUR settings and nobody replaced us as the watchdog
+mine() {
+	[ -f "$STATEFILE" ] || return 1
+	{ read -r MS MW _ < "$STATEFILE"; } 2>/dev/null && [ "$MS $MW" = "$SID $WSOPT" ] || return 1
+	{ read -r MP _ < "$WDFILE"; } 2>/dev/null && [ "$MP" = "$$" ]
+}
+
+# watchdog only: remove the pid records, but only if they are still ours
+rm_own() {
+	{ read -r MP _ < "$WDFILE"; } 2>/dev/null && [ "$MP" = "$$" ] || return 0
 	rm -f "$PIDFILE" "$WDFILE"
 }
 
@@ -228,7 +264,7 @@ start() {
 
 	rm -f "$STATEFILE" "$READY"
 	kill_all || { echo "FAIL old_process"; return 1; }
-	rules_del
+	rules_del || { echo "FAIL rules"; return 1; }
 	: > "$LOG"
 	log "старт: стратегия $SID, YouTube WS $WS"
 
@@ -284,6 +320,18 @@ status() {
 	fi
 }
 
+# hostlists/ipsets changed: nfqws2 re-reads them on SIGHUP. Unlike a restart this keeps the state of
+# open connections (YouTube WS window compensation lives there).
+reload() {
+	alive_rec "$PIDFILE" nfqws || { echo "FAIL not_running"; return 1; }
+	read -r P _ < "$PIDFILE"
+	kill -HUP "$P" 2>/dev/null || { echo "FAIL signal"; return 1; }
+	sleep 0.3
+	alive_rec "$PIDFILE" nfqws || { echo "FAIL nfqws"; return 1; }
+	log "списки перечитаны"
+	echo OK
+}
+
 # sum of rule counters, added in awk (mksh arithmetic is 32-bit)
 stats() {
 	for T in iptables ip6tables; do
@@ -298,5 +346,6 @@ case "$1" in
 	stop) lock || { echo "FAIL busy"; exit 1; }; stop ;;
 	status) status ;;
 	stats) stats ;;
-	*) echo "usage: $0 start <id> [0|1] | stop | status | stats"; exit 2 ;;
+	reload) lock || { echo "FAIL busy"; exit 1; }; reload ;;
+	*) echo "usage: $0 start <id> [0|1] | stop | status | stats | reload"; exit 2 ;;
 esac

@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,6 +60,8 @@ private fun AppLanguage.label() = when (this) {
 internal fun SettingsScreen(state: UiState, vm: MainViewModel, about: () -> Unit) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     val dismiss = { picker = null }
+    val context = LocalContext.current
+    val askNotification = rememberNotificationAsk(vm)
     when (picker) {
         Picker.Theme -> ChoiceDialog(
             R.string.theme, ThemeMode.entries, state.theme, ThemeMode::label, dismiss, vm::setTheme,
@@ -96,6 +99,16 @@ internal fun SettingsScreen(state: UiState, vm: MainViewModel, about: () -> Unit
                 Glyph.Power, R.string.autostart, R.string.autostart_hint,
                 state.autostart, state.acceptsPreferences, vm::setAutostart,
             )
+            SettingDivider()
+            SettingSwitch(
+                Glyph.Bell, R.string.notification, R.string.notification_hint,
+                state.notification && state.notificationAllowed, true,
+            ) { on ->
+                vm.setNotification(on)
+                if (on && !state.notificationAllowed) askNotification(true)
+            }
+            SettingDivider()
+            SettingLink(Glyph.Tiles, R.string.qs_tile, R.string.qs_tile_hint) { addQuickSettingsTile(context) }
             SettingDivider()
             SettingSwitch(
                 Glyph.Pulse, R.string.youtube_ws, R.string.youtube_ws_hint,

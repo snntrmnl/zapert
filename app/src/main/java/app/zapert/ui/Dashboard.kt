@@ -62,6 +62,7 @@ internal fun Dashboard(state: UiState, vm: MainViewModel, onStrategies: () -> Un
     val locked = state.phase == Phase.NoRoot
     val checking = state.phase == Phase.Checking
     var retried by remember { mutableStateOf(false) }
+    val askNotification = rememberNotificationAsk(vm)
     val status = stringResource(when (state.phase) {
         Phase.Checking -> R.string.checking_root
         Phase.NoRoot -> R.string.root_required
@@ -84,7 +85,11 @@ internal fun Dashboard(state: UiState, vm: MainViewModel, onStrategies: () -> Un
                 Spacer(Modifier.height(12.dp))
             }
             Spacer(Modifier.weight(1f))
-            Signal(diameter, state.phase, status, state.acceptsCommands, vm::toggle)
+            Signal(diameter, state.phase, status, state.acceptsCommands) {
+                // first time on: ask for the notification permission once (Android 13+)
+                if (!state.isOn && state.notification) askNotification(false)
+                vm.toggle()
+            }
             Spacer(Modifier.height(6.dp))
             AnimatedContent(
                 status,

@@ -57,12 +57,15 @@ object Root {
 
     suspend fun run(script: String, timeoutMs: Long = 20_000): Result {
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
-        val locked = withTimeoutOrNull(timeoutMs) { mutex.lock() } != null
-        if (!locked) return Result(TIMEOUT, "(busy)")
+        // `locked` is set right after lock() returns, with no suspension point in between: even if
+        // withTimeoutOrNull reports a timeout at that very moment, the finally below still unlocks.
+        var locked = false
         try {
+            withTimeoutOrNull(timeoutMs) { mutex.lock(); locked = true }
+            if (!locked || left(deadline) <= 0) return Result(TIMEOUT, "(busy)")
             return withContext(Dispatchers.IO) { runLocked(script, deadline) }
         } finally {
-            mutex.unlock()
+            if (locked) mutex.unlock()
         }
     }
 
@@ -82,7 +85,14 @@ object Root {
     private fun runLocked(script: String, deadline: Long): Result {
         val sh = open() ?: return Result(NO_SHELL, "su: not available")
         val marker = "__ZAPERT_${UUID.randomUUID()}__"
-        sh.lines.clear()
+        // leftovers of an earlier command; an EOF among them means this shell is already dead
+        while (true) {
+            val old = sh.lines.poll() ?: break
+            if (old == EOF) {
+                drop(sh)
+                return Result(NO_SHELL, "su: closed")
+            }
+        }
 
         // The write may block if su stopped reading: do it on a thread bounded by the deadline.
         // The marker gets its own line even if the script's output does not end with a newline.

@@ -16,10 +16,11 @@ class AutostartJob : JobService() {
 
     override fun onStartJob(params: JobParameters): Boolean {
         work = scope.launch {
-            val result = withTimeoutOrNull(3 * 60_000L) { Controller.autostart(applicationContext) }
+            // null from withTimeoutOrNull = timed out; Controller's null (nothing to do) becomes DONE
+            val result = withTimeoutOrNull(3 * 60_000L) { Controller.autostart(applicationContext) ?: DONE }
             ZapretTileService.requestUpdate(applicationContext)
-            // root not granted yet or a busy lock right after boot: let the system try again later
-            val retry = result?.failure == Zapret.Failure.Busy || result?.failure == Zapret.Failure.Root
+            // root not granted yet, a busy lock or a timeout right after boot: the system retries with backoff
+            val retry = result == null || result.failure == Zapret.Failure.Busy || result.failure == Zapret.Failure.Root
             jobFinished(params, retry)
         }
         return true
@@ -32,5 +33,6 @@ class AutostartJob : JobService() {
 
     companion object {
         const val ID = 7301
+        private val DONE = Zapret.Outcome(true)
     }
 }

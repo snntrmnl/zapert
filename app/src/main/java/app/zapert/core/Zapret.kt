@@ -169,6 +169,13 @@ object Zapret {
         return if (r.ok) r.last?.toLongOrNull() else null
     }
 
+    /** Re-reads the lists in the running nfqws2 (SIGHUP): open connections keep their state. */
+    suspend fun reload(): Outcome {
+        val r = Root.run("sh $SCRIPT reload", timeoutMs = 25_000)
+        if (r.ok && r.last == "OK") return Outcome(true)
+        return Outcome(false, if (r.last == "FAIL busy") Failure.Busy else Failure.Unknown, r.out)
+    }
+
     suspend fun readLog(): String = Root.run("tail -n 300 $DIR/zapert.log 2>/dev/null").out
 
     // ---------- user domains ----------
@@ -179,7 +186,9 @@ object Zapret {
      * hand-written ones) are kept as they are.
      */
     suspend fun readUserDomains(): List<String>? {
-        val r = Root.run("if [ -f $USER_LIST ]; then cat $USER_LIST; fi; echo; echo LIST_END")
+        // no file yet = empty list; any read error = null (the marker is printed only after a good read,
+        // and errors never mix into the entries)
+        val r = Root.run("if [ -e $USER_LIST ]; then cat $USER_LIST 2>/dev/null || exit 1; fi; echo; echo LIST_END")
         if (!r.ok || r.last != "LIST_END") return null
         return r.lines.dropLast(1)
             .filter { !it.startsWith("#") && it != LIST_PLACEHOLDER }

@@ -13,3 +13,6 @@ keystore.properties
 # working files (design briefs, reports, icon drafts): kept locally, not published
 docs/*
 !docs/DESIGN.md
+
+# release APKs prepared for GitHub Releases
+dist/

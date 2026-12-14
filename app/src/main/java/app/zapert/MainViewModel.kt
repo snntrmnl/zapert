@@ -10,6 +10,7 @@ import app.zapert.core.Controller
 import app.zapert.core.Prefs
 import app.zapert.core.Root
 import app.zapert.core.RootManager
+import app.zapert.core.StatusNotification
 import app.zapert.core.Strategies
 import app.zapert.core.Strategy
 import app.zapert.core.ThemeMode
@@ -46,6 +47,10 @@ data class UiState(
     /** Flowseal's YouTube WS profile; off by default (costs CPU on the phone, see Prefs.youtubeWs). */
     val youtubeWs: Boolean = false,
     val autostart: Boolean = true,
+    /** "zapert is on" notification in the shade (setting). */
+    val notification: Boolean = true,
+    /** The system lets the app post notifications (permission on 13+, app switch). */
+    val notificationAllowed: Boolean = true,
     /** Packets handled since start. */
     val packets: Long = 0,
     /** Packets per 2 s (normalized to the real time between reads), newest last, at most 60 values. */
@@ -86,6 +91,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             selectedStrategyId = prefs.strategyId,
             youtubeWs = prefs.youtubeWs,
             autostart = prefs.autostart,
+            notification = prefs.notification,
+            notificationAllowed = StatusNotification.allowed(app),
             workingStrategyIds = prefs.workingStrategies,
             theme = prefs.theme,
             dynamicColor = prefs.dynamicColor,
@@ -97,8 +104,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var polling: Job? = null
     private var lastPackets = -1L
     private var lastPacketsAt = 0L
-    /** false until the user list was read once: editing an unread list would overwrite it. */
-    private var domainsLoaded = false
+    /** Running/stopped as last pushed to the notification; it is touched only when that changes. */
+    private var notifiedRunning: Boolean? = null
 
     init {
         AppLocale.migrate(app)
@@ -126,7 +133,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun loadDomains() {
         Zapret.readUserDomains()?.let { list ->
-            domainsLoaded = true
             _state.update { it.copy(userDomains = list) }
         }
     }
@@ -137,7 +143,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!visible) return
         // the app was away: the next counter read must not count the whole absence as 2 seconds
         lastPackets = -1
-        _state.update { it.copy(language = AppLocale.current(getApplication())) }
+        val allowed = StatusNotification.allowed(getApplication())
+        val allowedChanged = allowed != _state.value.notificationAllowed
+        _state.update { it.copy(language = AppLocale.current(getApplication()), notificationAllowed = allowed) }
+        // back from the system notification settings
+        if (allowedChanged) viewModelScope.launch { Controller.syncNotification(getApplication()) }
         polling = viewModelScope.launch {
             while (isActive) {
                 val p = _state.value.phase
@@ -149,7 +159,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun refreshStatus() {
         if (_state.value.phase == Phase.NoRoot) return
-        when (val s = Zapret.status()) {
+        val s = Zapret.status()
+        // zapert may stop on its own (watchdog gave up): keep the notification true to the state
+        if (s !is Zapret.Status.Unknown && notifiedRunning != (s is Zapret.Status.Running)) {
+            notifiedRunning = s is Zapret.Status.Running
+            StatusNotification.sync(getApplication(), s)
+        }
+        when (s) {
             is Zapret.Status.Unknown -> {
                 // keep what we showed unless root itself is gone
                 if (!Root.available()) _state.update { it.copy(phase = Phase.NoRoot) }
@@ -257,6 +273,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(autostart = on) }
     }
 
+    fun setNotification(on: Boolean) {
+        prefs.notification = on
+        _state.update { it.copy(notification = on) }
+        // off: gone at once, no root needed; on: shown once the real state is known
+        if (!on) StatusNotification.cancel(getApplication())
+        else if (_state.value.phase != Phase.NoRoot && StatusNotification.allowed(getApplication())) {
+            viewModelScope.launch { Controller.syncNotification(getApplication()) }
+        }
+    }
+
+    val notificationAsked get() = prefs.notificationAsked
+    fun markNotificationAsked() { prefs.notificationAsked = true }
+
+    /** Result of the Android 13+ permission dialog. */
+    fun onNotificationPermission(granted: Boolean) {
+        _state.update { it.copy(notificationAllowed = StatusNotification.allowed(getApplication())) }
+        if (granted) viewModelScope.launch { Controller.syncNotification(getApplication()) }
+    }
+
     fun refreshLog() {
         viewModelScope.launch {
             if (_state.value.phase == Phase.NoRoot) return@launch
@@ -267,28 +302,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearError() = _state.update { it.copy(error = null) }
 
-    /** Returns false if the text is not a domain. Restarts zapert if running so the list applies. */
+    /** Returns false if the text is not a domain. A running zapert re-reads the list. */
     fun addDomain(text: String): Boolean {
         val d = Zapret.normalizeDomain(text) ?: return false
         if (d in _state.value.userDomains) return true
-        saveDomains { it + d }
+        saveDomains { if (d in it) it else it + d }
         return true
     }
 
     fun removeDomain(domain: String) = saveDomains { it - domain }
 
     private fun saveDomains(change: (List<String>) -> List<String>) = launchBusy {
-        if (!domainsLoaded) loadDomains()
-        if (!domainsLoaded) {
-            _state.update { it.copy(error = text(R.string.err_list_read)) }
-            return@launchBusy
+        val e = Controller.editDomains(getApplication(), change)
+        e.list?.let { list -> _state.update { it.copy(userDomains = list) } }
+        when {
+            e.readFailed -> _state.update { it.copy(error = text(R.string.err_list_read)) }
+            e.writeFailed -> _state.update { it.copy(error = text(R.string.err_list_write)) }
+            e.applied != null && !e.applied.ok -> _state.update { it.copy(error = failureText(e.applied)) }
         }
-        val (saved, applied) = Controller.saveDomains(getApplication(), change(_state.value.userDomains))
-        if (!saved) {
-            _state.update { it.copy(error = text(R.string.err_list_write)) }
-        }
-        loadDomains()
-        if (applied != null && !applied.ok) _state.update { it.copy(error = failureText(applied)) }
         refreshStatus()
     }
 
