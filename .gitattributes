@@ -4,3 +4,6 @@
 *.bin binary
 app/src/main/assets/zapret/bin/nfqws2 binary
 app/src/main/assets/zapret/bin/nfqws2-arm binary
+
+# third-party Lua (bol-van zapret2, Flowseal): not counted in the GitHub language stats
+app/src/main/assets/zapret/lua/** linguist-vendored
