@@ -15,12 +15,14 @@ import java.util.zip.ZipOutputStream
  * same Flowseal pack. Set FLOWSEAL_DIR to an unpacked zapret-discord-youtube 2.0.0 to run it.
  */
 class PackConverterTest {
-    private val packDir = File(System.getenv("FLOWSEAL_DIR") ?: "")
+    private val packDir: File? = System.getenv("FLOWSEAL_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
     private val assets = File("src/main/assets/zapret/strategies")
 
     @Test
     fun sameAsPythonConverter() {
-        assumeTrue("no Flowseal pack at $packDir", packDir.isDirectory)
+        val packDir = packDir
+        assumeTrue("FLOWSEAL_DIR is not set", packDir != null && packDir.isDirectory)
+        packDir!!
         val files = packDir.walkTopDown().filter { it.isFile }
             .map { it.relativeTo(packDir).invariantSeparatorsPath to it }
             .filter { PackConverter.wanted(it.first) }
@@ -37,7 +39,9 @@ class PackConverterTest {
     /** A release-like zip (everything under a top folder, Windows binaries included) reads to the same pack. */
     @Test
     fun zipWithTopFolder() {
-        assumeTrue(packDir.isDirectory)
+        val packDir = packDir
+        assumeTrue("FLOWSEAL_DIR is not set", packDir != null && packDir.isDirectory)
+        packDir!!
         val buf = ByteArrayOutputStream()
         ZipOutputStream(buf).use { z ->
             packDir.walkTopDown().filter { it.isFile }.forEach { f ->

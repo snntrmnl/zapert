@@ -172,4 +172,19 @@
     <string name="pack_err_read">Не удалось прочитать выбранный файл.</string>
     <string name="pack_err_network">Не удалось подключиться к GitHub.</string>
     <string name="pack_err_save">Не удалось сохранить пак. Текущий оставлен.</string>
+    <string name="pick_strategy">Подобрать стратегию</string>
+    <string name="pick_title">Подбор стратегии</string>
+    <string name="pick_note">Обход переключается между стратегиями, в других приложениях связь может ненадолго пропадать. Занимает 3–5 минут.</string>
+    <string name="pick_baseline">Проверка без обхода…</string>
+    <string name="pick_testing">%1$s · %2$d из %3$d</string>
+    <string name="pick_cancel">Остановить</string>
+    <string name="pick_blocked">Без обхода заблокировано: %1$d. %2$s</string>
+    <string name="pick_cancelled">Проверка остановлена: результаты неполные.</string>
+    <string name="pick_score">%1$d/%2$d · %3$d мс</string>
+    <string name="pick_score_none">%1$d/%2$d</string>
+    <string name="pick_apply">Отметить и выбрать лучшую</string>
+    <string name="pick_nothing_blocked">Без обхода открываются все адреса: подбирать нечего.</string>
+    <string name="pick_vpn">Выключите VPN на время подбора: проверки пошли бы через туннель.</string>
+    <string name="pick_limits">QUIC и видеопоток YouTube не проверяются. Окончательно проверьте выбор на видео.</string>
+    <string name="pick_stopping">Остановка, возврат прежнего состояния…</string>
 </resources>

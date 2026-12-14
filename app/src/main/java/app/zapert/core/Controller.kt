@@ -163,6 +163,85 @@ object Controller {
         PackResult(deployed, restart)
     }
 
+    // ---------- strategy picker ----------
+
+    sealed interface PickProgress {
+        data object Baseline : PickProgress
+        /** Stop was pressed: finishing the current step and putting zapert back. */
+        data object Stopping : PickProgress
+        data class Testing(val index: Int, val total: Int, val name: String) : PickProgress
+    }
+
+    data class PickScore(val id: String, val name: String, val passed: Int, val ms: Long?)
+
+    sealed interface PickResult {
+        /** Without the bypass every target already opens: nothing to pick. */
+        data object NothingBlocked : PickResult
+        data object VpnActive : PickResult
+        data class Done(val blocked: List<String>, val scores: List<PickScore>, val cancelled: Boolean) : PickResult
+        data class Failed(val outcome: Zapret.Outcome) : PickResult
+    }
+
+    /**
+     * Tries every strategy against the targets that are blocked without the bypass. Holds the queue for
+     * the whole run (the tile and the notification wait), and puts zapert back as it was afterwards.
+     */
+    suspend fun pickStrategy(
+        context: Context,
+        progress: (PickProgress) -> Unit,
+        cancelled: () -> Boolean,
+    ): PickResult = op(context.applicationContext) {
+        val app = context.applicationContext
+        if (StrategyProbe.vpnActive(app)) return@op PickResult.VpnActive
+        val prefs = Prefs(app)
+        if (!ensureDeployedLocked(app)) return@op PickResult.Failed(Zapret.Outcome(false, Zapret.Failure.Deploy))
+        val was = Zapret.status() as? Zapret.Status.Running
+        val user = Zapret.readUserDomains().orEmpty().take(10).map { "https://$it" }
+        val targets = (StrategyProbe.DEFAULT_TARGETS + user).distinct()
+        try {
+            if (was != null) {
+                val r = Zapret.stop()
+                if (!r.ok) return@op PickResult.Failed(r)
+            }
+            progress(PickProgress.Baseline)
+            val base = probeUnlessCancelled(targets, cancelled)
+                ?: return@op PickResult.Done(emptyList(), emptyList(), cancelled = true)
+            val blocked = base.filterValues { !it.ok }.keys.toList()
+            if (blocked.isEmpty()) return@op PickResult.NothingBlocked
+            val all = Strategies.load(app)
+            val scores = ArrayList<PickScore>()
+            for ((i, s) in all.withIndex()) {
+                if (cancelled()) break
+                progress(PickProgress.Testing(i + 1, all.size, s.name))
+                if (!Zapret.start(s.id, prefs.youtubeWs).ok) {
+                    scores += PickScore(s.id, s.name, 0, null)
+                    continue
+                }
+                kotlinx.coroutines.delay(500)
+                val hits = probeUnlessCancelled(blocked, cancelled)?.values ?: break
+                val ok = hits.filter { it.ok }
+                scores += PickScore(s.id, s.name, ok.size, ok.map { it.ms }.average().takeIf { ok.isNotEmpty() }?.toLong())
+            }
+            PickResult.Done(
+                blocked,
+                scores.sortedWith(compareByDescending<PickScore> { it.passed }.thenBy { it.ms ?: Long.MAX_VALUE }),
+                cancelled(),
+            )
+        } finally {
+            // back to what it was: the strategy that ran before, or off
+            if (was != null) Zapret.start(Strategies.orBase(app, was.strategyId), was.youtubeWs).also { prefs.wantRunning = it.ok }
+            else Zapret.stop()
+        }
+    }
+
+    /** Runs the checks, but drops them (and their connections) as soon as Stop is pressed: null then. */
+    private suspend fun probeUnlessCancelled(urls: List<String>, cancelled: () -> Boolean) =
+        kotlinx.coroutines.coroutineScope {
+            val probing = async { StrategyProbe.probeAll(urls) }
+            while (probing.isActive && !cancelled()) kotlinx.coroutines.delay(100)
+            if (cancelled()) { probing.cancel(); null } else probing.await()
+        }
+
     /** [deployed] false: saved in the app, goes to the phone on the next start. */
     data class PackResult(val deployed: Boolean, val restart: Zapret.Outcome?)
 

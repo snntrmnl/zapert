@@ -108,7 +108,7 @@ fun ZapretApp(vm: MainViewModel) {
                         val home = { tab = Page.Home }
                         when (page) {
                             Page.Home -> Dashboard(state, vm) { tab = Page.Strategies }
-                            Page.Strategies -> StrategiesScreen(state, vm::selectStrategy, vm::toggleWorking)
+                            Page.Strategies -> StrategiesScreen(state, vm::selectStrategy, vm::toggleWorking, vm)
                             Page.Sites -> SitesScreen(state, vm, home)
                             Page.Log -> LogScreen(state, vm::refreshLog, home)
                             Page.Settings -> SettingsScreen(state, vm) { detail = Page.About }

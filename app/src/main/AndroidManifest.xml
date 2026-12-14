@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- only to check and download new Flowseal strategy packs from GitHub, on request -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- strategy picker: a few minutes in a foreground service, so minimizing the app does not stop it -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- strategy picker: refuse to test while a VPN is on (the checks would go through the tunnel) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- only to name the root manager in hints -->
     <queries>
@@ -60,6 +65,11 @@
             android:name=".core.AutostartJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".core.PickService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <receiver
             android:name=".core.StatusActionReceiver"

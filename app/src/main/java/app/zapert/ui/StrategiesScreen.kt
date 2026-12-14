@@ -51,7 +51,8 @@ private enum class Family(@StringRes val title: Int?) {
 }
 
 @Composable
-internal fun StrategiesScreen(state: UiState, choose: (String) -> Unit, toggleWorking: (String) -> Unit) {
+internal fun StrategiesScreen(state: UiState, choose: (String) -> Unit, toggleWorking: (String) -> Unit, vm: app.zapert.MainViewModel) {
+    state.pick?.let { PickDialog(it, state, vm) }
     val groups = remember(state.strategies) {
         state.strategies.groupBy {
             when {
@@ -80,6 +81,9 @@ internal fun StrategiesScreen(state: UiState, choose: (String) -> Unit, toggleWo
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item("current") { CurrentStrategy(state, current, toggleWorking) }
+        item("pick") {
+            Action(stringResource(R.string.pick_strategy), vm::pickStrategy, icon = Glyph.Pulse, enabled = state.acceptsCommands)
+        }
         if (state.isOn || working.isEmpty()) {
             item("hint") {
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

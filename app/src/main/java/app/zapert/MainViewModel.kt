@@ -9,6 +9,8 @@ import app.zapert.core.AppLanguage
 import app.zapert.core.AppLocale
 import app.zapert.core.Controller
 import app.zapert.core.Pack
+import app.zapert.core.PickService
+import app.zapert.core.PickState
 import app.zapert.core.PackConverter
 import app.zapert.core.Prefs
 import app.zapert.core.Root
@@ -91,6 +93,7 @@ data class UiState(
     /** A pack import, update check or download is running. */
     val packBusy: Boolean = false,
     val packDialog: PackDialog? = null,
+    val pick: PickState? = null,
     /** The phone's root manager, to name it in hints; Unknown gives generic ones. */
     val rootManager: RootManager = RootManager.Unknown,
 ) {
@@ -129,6 +132,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { initialCheck() }
         // the tile or the boot job changed something: show it
         viewModelScope.launch { Controller.version.drop(1).collect { refreshStatus() } }
+        followPicker()
     }
 
     private suspend fun initialCheck() {
@@ -268,6 +272,46 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.strategyId = id
         _state.update { it.copy(selectedStrategyId = id) }
         if (_state.value.isOn && _state.value.runningStrategyId != id) applyRunning()
+    }
+
+    // ---------- strategy picker ----------
+    // It runs in PickService (a foreground service: survives minimizing); the screen follows its state.
+
+    private var pickHoldsBusy = false
+
+    private fun followPicker() = viewModelScope.launch {
+        PickService.state.collect { p ->
+            val running = p is PickState.Running
+            _state.update { st ->
+                val busy = when {
+                    running && !pickHoldsBusy -> true
+                    !running && pickHoldsBusy -> false
+                    else -> st.busy
+                }
+                st.copy(pick = p, busy = busy)
+            }
+            val wasHolding = pickHoldsBusy
+            pickHoldsBusy = running
+            if (wasHolding && !running) refreshStatus()
+        }
+    }
+
+    fun pickStrategy() {
+        if (_state.value.busy || _state.value.packBusy || _state.value.pick != null) return
+        PickService.start(getApplication())
+    }
+
+    fun cancelPick() = PickService.stop(getApplication())
+
+    fun closePick() = PickService.clear()
+
+    /** Marks [ids] as working and selects [best] (applied at once if the bypass runs). */
+    fun applyPick(ids: Set<String>, best: String?) {
+        val set = prefs.workingStrategies + ids
+        prefs.workingStrategies = set
+        _state.update { it.copy(workingStrategyIds = set) }
+        PickService.clear()
+        best?.let(::selectStrategy)
     }
 
     // ---------- Flowseal strategy packs ----------

@@ -15,6 +15,15 @@ The app code was written with AI assistance (Claude).
 - Root: KernelSU, Magisk or APatch. The app uses `su`.
 - A kernel with NFQUEUE and connbytes support (standard GKI kernels have both).
 
+## Tested on
+
+So far zapert has been tested on one phone: OPPO Find X8 Ultra (Snapdragon 8 Elite, arm64), ColorOS 17
+(Android 17), GKI kernel 6.6, KernelSU 3.3.0, Russian mobile network.
+
+Magisk, APatch, Android 10–16 and ARMv7 phones are supported by the code but have not been tested yet.
+If it works (or does not) on your device, please open an issue with the phone model, Android version,
+root manager and the log from the Log tab.
+
 ## Installation
 
 Download the APK from [Releases](../../releases), install it, grant root access in your root manager and
@@ -26,6 +35,9 @@ YouTube WS option in Settings.
 - One-tap toggle, Quick Settings tile, start on boot.
 - All 24 Flowseal strategies, switchable while running. There is no built-in recommendation: what works
   depends on the network, so you mark working strategies yourself.
+- Strategy test: finds which endpoints are blocked without the bypass, tries every strategy against
+  them (HTTPS, 8 s per endpoint, throttled connections count as blocked) and offers to mark the working
+  ones. QUIC and the YouTube video stream itself are not tested.
 - Strategy updates: check GitHub for a new Flowseal release, or import a release zip or an unpacked
   folder (Settings → Flowseal strategies). Packs that need a different nfqws2 are rejected.
 - Custom domain list. Changes are applied without restarting nfqws2; app updates do not touch it.

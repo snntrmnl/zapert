@@ -178,4 +178,19 @@
     <string name="pack_err_read">Could not read the selected file.</string>
     <string name="pack_err_network">Could not reach GitHub.</string>
     <string name="pack_err_save">Could not save the pack. The current one is kept.</string>
+    <string name="pick_strategy">Find a working strategy</string>
+    <string name="pick_title">Strategy test</string>
+    <string name="pick_note">The bypass switches between strategies, so other apps may briefly lose connection. Takes 3 to 5 minutes.</string>
+    <string name="pick_baseline">Checking without the bypass…</string>
+    <string name="pick_testing">%1$s · %2$d of %3$d</string>
+    <string name="pick_cancel">Stop</string>
+    <string name="pick_blocked">Blocked without the bypass: %1$d. %2$s</string>
+    <string name="pick_cancelled">Stopped early: results are partial.</string>
+    <string name="pick_score">%1$d/%2$d · %3$d ms</string>
+    <string name="pick_score_none">%1$d/%2$d</string>
+    <string name="pick_apply">Mark and select the best</string>
+    <string name="pick_nothing_blocked">Every endpoint opens without the bypass: nothing to test.</string>
+    <string name="pick_vpn">Turn off the VPN for the test: the checks would go through the tunnel.</string>
+    <string name="pick_limits">QUIC and the YouTube video stream are not tested. Confirm the choice by watching a video.</string>
+    <string name="pick_stopping">Stopping, restoring the previous state…</string>
 </resources>
