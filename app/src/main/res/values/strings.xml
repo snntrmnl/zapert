@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default language: English. Russian is in values-ru. -->
+    <string name="app_name" translatable="false">zapert</string>
+    <string name="tile_off">Off</string>
+    <string name="err_deploy">Could not copy zapret files (no root access?)</string>
+    <string name="credit_role_engine">DPI bypass engine</string>
+    <string name="credit_role_strategies">Strategies, lua scripts and domain lists</string>
+    <string name="credit_role_app">App code, written with AI</string>
+    <string name="credit_role_owner">Idea, testing, decisions</string>
+
+    <string name="home">Home</string>
+    <string name="strategies">Strategies</string>
+    <string name="sites">My sites</string>
+    <string name="sites_tab">Sites</string>
+    <string name="log">Log</string>
+    <string name="settings">Settings</string>
+    <string name="about">About</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="bypass">DPI bypass</string>
+    <string name="checking_root">Checking root access</string>
+    <string name="root_required">Root required</string>
+    <string name="starting">Starting</string>
+    <string name="stopping">Stopping</string>
+    <string name="stopped">Off</string>
+    <string name="running">On</string>
+    <string name="tap_to_start">Tap the power button to start</string>
+    <string name="uptime">Running for %1$02d:%2$02d:%3$02d</string>
+    <string name="root_prompt">Allow root access in %1$s.</string>
+    <string name="root_explanation">The bypass needs superuser access.</string>
+    <string name="root_denied">%1$s hasn\'t granted access yet.</string>
+    <string name="grant_root">Grant root access to %1$s, then come back here.</string>
+    <string name="retry">Check again</string>
+    <string name="strategy">Strategy</string>
+    <string name="unknown_strategy">Unknown</string>
+    <string name="next_start">%1$s will be used next time</string>
+    <string name="packets">Packets checked</string>
+    <string name="packets_hint">The first packets of every HTTPS connection on the phone, from any app. The bypass is applied only to sites from the lists.</string>
+    <string name="packet_total" translatable="false">%1$,d</string>
+    <string name="packet_interval">%1$,d / 2 s</string>
+    <string name="two_minutes_ago">−2 min</string>
+    <string name="one_minute_ago">−1 min</string>
+    <string name="now">Now</string>
+    <string name="no_samples">No data yet</string>
+
+    <string name="selected_strategy">Selected strategy</string>
+    <string name="active_strategy">Running now</string>
+    <string name="restart_strategy">Changing strategies restarts the bypass.</string>
+    <string name="working_hint">Star the strategies that work on your network.</string>
+    <string name="working_strategies">Working strategies</string>
+    <string name="mark_working">Mark %1$s as working</string>
+    <string name="unmark_working">Unstar %1$s</string>
+    <string name="all_strategies">All strategies</string>
+    <string name="general_family" translatable="false">GENERAL / ALT</string>
+    <string name="tls_family" translatable="false">FAKE TLS AUTO</string>
+    <string name="simple_family" translatable="false">SIMPLE FAKE</string>
+    <string name="expand">Expand</string>
+    <string name="collapse">Collapse</string>
+
+    <string name="sites_hint">Changes take effect immediately. If the bypass is on, it will restart.</string>
+    <string name="sites_root">Grant %1$s root access in your root manager to edit your sites.</string>
+    <string name="domain">Domain</string>
+    <string name="domain_example" translatable="false">example.org</string>
+    <string name="domain_exists">This domain is already on the list.</string>
+    <string name="domain_invalid">Enter a domain such as %1$s.</string>
+    <string name="domain_failed">Couldn’t save the domain. Try again.</string>
+    <string name="add_domain">Add domain</string>
+    <string name="no_sites">No sites yet</string>
+    <string name="add_site_hint">Enter a domain or paste a link, then tap the plus button.</string>
+    <string name="remove_domain">Remove %1$s</string>
+    <string name="confirm_removal">Remove this domain?</string>
+    <string name="remove">Remove</string>
+
+    <string name="process_name" translatable="false">nfqws2</string>
+    <string name="process_id" translatable="false">PID %1$d</string>
+    <string name="refresh">Refresh</string>
+    <string name="log_root">Grant %1$s root access in your root manager to read the log.</string>
+    <string name="no_log">No entries yet</string>
+    <string name="log_hint">Messages from nfqws2 will appear here after startup.</string>
+    <string name="startup_failed">Couldn’t start the bypass</string>
+    <string name="startup_log">Startup log</string>
+    <string name="go_home">Go to Home</string>
+
+    <string name="appearance">Appearance</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="material_you" translatable="false">Material You</string>
+    <string name="wallpaper_colors">Use wallpaper colors</string>
+    <string name="language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_russian" translatable="false">Русский</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="behavior">Bypass</string>
+    <string name="autostart">Start on boot</string>
+    <string name="autostart_hint">Resume the bypass after a restart.</string>
+    <string name="conflict">Module conflict</string>
+    <string name="conflict_hint">The old %1$s module is enabled in your root manager. Running both will process traffic twice.</string>
+    <string name="disable_module">Disable module</string>
+
+    <string name="version">Version %1$s</string>
+    <string name="acknowledgment">The DPI bypass is the work of bol-van and Flowseal.</string>
+    <string name="open_project">Open %1$s on GitHub</string>
+    <string name="license">License</string>
+    <string name="license_for">License for %1$s</string>
+    <string name="license_failed">Couldn’t open the license.</string>
+
+    <plurals name="peak_packets">
+        <item quantity="one">Traffic peaked at %1$,d packet in two seconds over the last two minutes</item>
+        <item quantity="other">Traffic peaked at %1$,d packets in two seconds over the last two minutes</item>
+    </plurals>
+    <plurals name="site_count">
+        <item quantity="one">%1$d site</item>
+        <item quantity="other">%1$d sites</item>
+    </plurals>
+    <plurals name="variant_count">
+        <item quantity="one">%1$d variant</item>
+        <item quantity="other">%1$d variants</item>
+    </plurals>
+    <string name="err_strategy">Strategy file is missing or damaged. Reinstall the app.</string>
+    <string name="err_nfqws">nfqws2 did not start or crashed right away. Try another strategy; the log has details.</string>
+    <string name="err_rules">Could not set up iptables rules (NFQUEUE). Bypass is off, traffic goes as usual.</string>
+    <string name="err_busy">Another command is still running. Try again in a few seconds.</string>
+    <string name="err_old_process">An old nfqws2 process could not be stopped. Reboot the phone.</string>
+    <string name="err_root">Root access was lost. Check that the app still has root in your root manager.</string>
+    <string name="err_unknown">Something went wrong. The log has details.</string>
+    <string name="err_list_read">Could not read your site list, so it was not changed.</string>
+    <string name="err_list_write">Could not save the site list. The previous list is kept.</string>
+    <string name="err_module">Could not fully stop the old zapret-opus module. Disable it in your root manager and reboot.</string>
+    <string name="root_prompt_generic">Allow root access in your root manager.</string>
+    <string name="root_denied_generic">The root manager hasn\'t granted access yet.</string>
+    <string name="root_path_generic">Root manager  ›  Superuser</string>
+    <string name="root_path_fmt">%1$s  ›  Superuser</string>
+    <string name="youtube_ws">YouTube WS</string>
+    <string name="youtube_ws_hint">Extra trick for googlevideo from the Flowseal pack</string>
+    <string name="youtube_ws_note">Keep it off unless YouTube does not load at all. When on, every outgoing HTTPS packet goes through the bypass: more battery, and on some networks videos may pause.</string>
+</resources>

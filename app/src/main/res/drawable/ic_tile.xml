@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M2,13 V10 A5,5 0,0 1,11.8,8.6 L9.5,10 Q9,7.5 7,7.5 A2.5,2.5 0,0 0,4.5,10 V13 Z
+            M11,6 L12.5,2.5 12.8,4 15,3 13,6 12.8,4.9 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M8,12.893 L18.94,6.577 A2.22,2.22 0,0 1,21.16,10.423 L13,15.134 11,13 Z
+            M10.46,12.5 L19.384,7.346 A1.332,1.332 0,0 1,20.716,9.654 L12.88,14.178 11.5,12.5 Z" />
+    <!-- Clockwise cutters at 2.88 viewport units along the bar and tip. -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M13.902,9.799 L13.563,8.319 14.76,7.628 15.1,9.108 Z
+            M16.397,8.359 L16.057,6.879 17.255,6.188 17.594,7.668 Z
+            M18.785,6.833 L18.819,5.315 20.149,4.938 20.115,6.456 Z
+            M21.313,6.831 L22.784,6.454 23.506,7.633 22.035,8.01 Z
+            M21.998,9.265 L22.758,10.58 21.818,11.593 21.058,10.279 Z
+            M19.767,10.914 L20.106,12.394 18.909,13.085 18.57,11.605 Z
+            M17.273,12.354 L17.612,13.834 16.415,14.525 16.075,13.045 Z
+            M14.778,13.794 L15.118,15.274 13.92,15.965 13.581,14.485 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M1,14.5 L2.5,12.5 H11.5 L13.5,15 12,20 10.5,21.5 H2.5 L1,20 Z
+            M6,17.4 A1.9,1.9 0,1 1,8,17.4 L8.6,20 H5.4 Z" />
+</vector>

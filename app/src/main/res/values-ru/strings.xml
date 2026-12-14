@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_off">Выключен</string>
+    <string name="err_deploy">Не удалось скопировать файлы zapret (нет root?)</string>
+    <string name="credit_role_engine">Движок обхода DPI</string>
+    <string name="credit_role_strategies">Стратегии, lua-скрипты и списки доменов</string>
+    <string name="credit_role_app">Код приложения, написан с помощью ИИ</string>
+    <string name="credit_role_owner">Идея, тестирование, решения</string>
+
+    <string name="home">Главная</string>
+    <string name="strategies">Стратегии</string>
+    <string name="sites">Свои сайты</string>
+    <string name="sites_tab">Сайты</string>
+    <string name="log">Журнал</string>
+    <string name="settings">Настройки</string>
+    <string name="about">О приложении</string>
+    <string name="back">Назад</string>
+    <string name="close">Закрыть</string>
+    <string name="cancel">Отмена</string>
+
+    <string name="bypass">Обход блокировок</string>
+    <string name="checking_root">Проверяю root</string>
+    <string name="root_required">Нужен root</string>
+    <string name="starting">Запускается</string>
+    <string name="stopping">Останавливается</string>
+    <string name="stopped">Выключено</string>
+    <string name="running">Включено</string>
+    <string name="tap_to_start">Нажми на кнопку, чтобы включить</string>
+    <string name="uptime">Работает %1$02d:%2$02d:%3$02d</string>
+    <string name="root_prompt">Разреши доступ в %1$s.</string>
+    <string name="root_explanation">Для обхода нужны права суперпользователя.</string>
+    <string name="root_denied">%1$s пока не дал доступ.</string>
+    <string name="grant_root">Дай %1$s права root и вернись сюда.</string>
+    <string name="retry">Проверить снова</string>
+    <string name="strategy">Стратегия</string>
+    <string name="unknown_strategy">Неизвестна</string>
+    <string name="next_start">При следующем запуске — %1$s</string>
+    <string name="packets">Проверено пакетов</string>
+    <string name="packets_hint">Первые пакеты всех HTTPS-соединений телефона, от любых приложений. Обход применяется только к сайтам из списков.</string>
+    <string name="packet_interval">%1$,d / 2 с</string>
+    <string name="two_minutes_ago">−2 мин</string>
+    <string name="one_minute_ago">−1 мин</string>
+    <string name="now">Сейчас</string>
+    <string name="no_samples">Пока нет данных</string>
+
+    <string name="selected_strategy">Выбранная стратегия</string>
+    <string name="active_strategy">Сейчас работает</string>
+    <string name="restart_strategy">При смене стратегии обход перезапустится.</string>
+    <string name="working_hint">Отметь звёздочкой стратегии, которые работают в твоей сети.</string>
+    <string name="working_strategies">Работают в моей сети</string>
+    <string name="mark_working">Отметить %1$s как рабочую</string>
+    <string name="unmark_working">Снять отметку с %1$s</string>
+    <string name="all_strategies">Все стратегии</string>
+    <string name="expand">Развернуть</string>
+    <string name="collapse">Свернуть</string>
+
+    <string name="sites_hint">Изменения применяются сразу. Если обход включён, он перезапустится.</string>
+    <string name="sites_root">Чтобы менять список сайтов, дай %1$s доступ в менеджере root.</string>
+    <string name="domain">Домен</string>
+    <string name="domain_exists">Этот домен уже в списке.</string>
+    <string name="domain_invalid">Введи домен, например %1$s.</string>
+    <string name="domain_failed">Не удалось сохранить домен. Попробуй ещё раз.</string>
+    <string name="add_domain">Добавить домен</string>
+    <string name="no_sites">Пока нет сайтов</string>
+    <string name="add_site_hint">Введи домен или вставь ссылку и нажми плюс.</string>
+    <string name="remove_domain">Удалить %1$s</string>
+    <string name="confirm_removal">Удалить домен?</string>
+    <string name="remove">Удалить</string>
+
+    <string name="refresh">Обновить</string>
+    <string name="log_root">Чтобы прочитать журнал, дай %1$s доступ в менеджере root.</string>
+    <string name="no_log">Журнал пуст</string>
+    <string name="log_hint">После запуска здесь появятся сообщения nfqws2.</string>
+    <string name="startup_failed">Не удалось запустить обход</string>
+    <string name="startup_log">Журнал запуска</string>
+    <string name="go_home">На главный экран</string>
+
+    <string name="appearance">Оформление</string>
+    <string name="theme">Тема</string>
+    <string name="theme_system">Системная</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="wallpaper_colors">Цвета из обоев</string>
+    <string name="language">Язык</string>
+    <string name="language_system">Системный</string>
+    <string name="behavior">Обход</string>
+    <string name="autostart">Автозапуск</string>
+    <string name="autostart_hint">Возобновлять обход после перезагрузки.</string>
+    <string name="conflict">Конфликт с модулем</string>
+    <string name="conflict_hint">В менеджере root включён старый модуль %1$s. Вместе с приложением он будет обрабатывать трафик дважды.</string>
+    <string name="disable_module">Отключить модуль</string>
+
+    <string name="version">Версия %1$s</string>
+    <string name="acknowledgment">Обход блокировок — работа bol-van и Flowseal.</string>
+    <string name="open_project">Открыть %1$s на GitHub</string>
+    <string name="license">Лицензия</string>
+    <string name="license_for">Лицензия %1$s</string>
+    <string name="license_failed">Не удалось открыть лицензию.</string>
+
+    <plurals name="peak_packets">
+        <item quantity="one">Пик за две минуты — %1$,d пакет за две секунды</item>
+        <item quantity="few">Пик за две минуты — %1$,d пакета за две секунды</item>
+        <item quantity="many">Пик за две минуты — %1$,d пакетов за две секунды</item>
+        <item quantity="other">Пик за две минуты — %1$,d пакета за две секунды</item>
+    </plurals>
+    <plurals name="site_count">
+        <item quantity="one">%1$d сайт</item>
+        <item quantity="few">%1$d сайта</item>
+        <item quantity="many">%1$d сайтов</item>
+        <item quantity="other">%1$d сайта</item>
+    </plurals>
+    <plurals name="variant_count">
+        <item quantity="one">%1$d вариант</item>
+        <item quantity="few">%1$d варианта</item>
+        <item quantity="many">%1$d вариантов</item>
+        <item quantity="other">%1$d варианта</item>
+    </plurals>
+    <string name="err_strategy">Файл стратегии отсутствует или повреждён. Переустанови приложение.</string>
+    <string name="err_nfqws">nfqws2 не запустился или сразу упал. Попробуй другую стратегию, подробности в журнале.</string>
+    <string name="err_rules">Не удалось настроить правила iptables (NFQUEUE). Обход выключен, трафик идёт как обычно.</string>
+    <string name="err_busy">Предыдущая команда ещё выполняется. Попробуй через пару секунд.</string>
+    <string name="err_old_process">Не удалось остановить старый процесс nfqws2. Перезагрузи телефон.</string>
+    <string name="err_root">Root-доступ пропал. Проверь, что у приложения есть root в менеджере.</string>
+    <string name="err_unknown">Что-то пошло не так. Подробности в журнале.</string>
+    <string name="err_list_read">Не удалось прочитать список сайтов, поэтому он не изменён.</string>
+    <string name="err_list_write">Не удалось сохранить список сайтов. Прежний список сохранён.</string>
+    <string name="err_module">Не удалось полностью остановить старый модуль zapret-opus. Отключи его в менеджере root и перезагрузи телефон.</string>
+    <string name="root_prompt_generic">Разреши доступ в менеджере root.</string>
+    <string name="root_denied_generic">Менеджер root пока не дал доступ.</string>
+    <string name="root_path_generic">Менеджер root  ›  Суперпользователь</string>
+    <string name="root_path_fmt">%1$s  ›  Суперпользователь</string>
+    <string name="youtube_ws">YouTube WS</string>
+    <string name="youtube_ws_hint">Дополнительный приём для googlevideo из пака Flowseal</string>
+    <string name="youtube_ws_note">Включай, только если YouTube без него совсем не грузится. Тогда через обход идут все исходящие HTTPS-пакеты: больше расход батареи, и в некоторых сетях видео может подвисать.</string>
+</resources>

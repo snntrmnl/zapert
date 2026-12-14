@@ -1,0 +1,15 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+keystore.properties
+*.jks
+*.keystore
+.claude/
+
+# working files (design briefs, reports, icon drafts): kept locally, not published
+docs/*
+!docs/DESIGN.md

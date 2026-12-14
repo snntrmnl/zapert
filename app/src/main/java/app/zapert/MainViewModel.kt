@@ -1,0 +1,342 @@
+package app.zapert
+
+import android.app.Application
+import android.os.SystemClock
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.zapert.core.AppLanguage
+import app.zapert.core.AppLocale
+import app.zapert.core.Controller
+import app.zapert.core.Prefs
+import app.zapert.core.Root
+import app.zapert.core.RootManager
+import app.zapert.core.Strategies
+import app.zapert.core.Strategy
+import app.zapert.core.ThemeMode
+import app.zapert.core.Zapret
+import app.zapert.core.ZapretTileService
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+enum class Phase {
+    /** First check of root and status, nothing known yet. */
+    Checking,
+    /** su is missing or the user denied root. */
+    NoRoot,
+    Stopped,
+    Starting,
+    Running,
+    Stopping,
+}
+
+data class UiState(
+    val phase: Phase = Phase.Checking,
+    val strategies: List<Strategy> = emptyList(),
+    /** Strategy picked by the user (used on the next start). */
+    val selectedStrategyId: String = Prefs.DEFAULT_STRATEGY,
+    /** Strategy nfqws2 is running with right now, null when stopped. */
+    val runningStrategyId: String? = null,
+    /** Flowseal's YouTube WS profile; off by default (costs CPU on the phone, see Prefs.youtubeWs). */
+    val youtubeWs: Boolean = false,
+    val autostart: Boolean = true,
+    /** Packets handled since start. */
+    val packets: Long = 0,
+    /** Packets per 2 s (normalized to the real time between reads), newest last, at most 60 values. */
+    val packetHistory: List<Long> = emptyList(),
+    /** epoch millis when nfqws2 started, null when stopped. */
+    val runningSince: Long? = null,
+    val pid: Int? = null,
+    /** Tail of zapert.log (nfqws2 output + script messages). */
+    val log: String = "",
+    /** Last failure (what happened + log tail), shown until clearError(). */
+    val error: String? = null,
+    /** The old zapret-opus KernelSU module is enabled too and would double-process traffic. */
+    val moduleConflict: Boolean = false,
+    /** Extra domains from list-general-user.txt. */
+    val userDomains: List<String> = emptyList(),
+    /** A root command is in flight; disable controls that would start another one. */
+    val busy: Boolean = false,
+    /** Strategies the user marked as working on their network (no built-in recommendation). */
+    val workingStrategyIds: Set<String> = emptySet(),
+    val theme: ThemeMode = ThemeMode.System,
+    /** Material You colors from the wallpaper; only offered when [dynamicColorAvailable]. */
+    val dynamicColor: Boolean = false,
+    val dynamicColorAvailable: Boolean = android.os.Build.VERSION.SDK_INT >= 31,
+    val language: AppLanguage = AppLanguage.System,
+    /** The phone's root manager, to name it in hints; Unknown gives generic ones. */
+    val rootManager: RootManager = RootManager.Unknown,
+) {
+    val selectedStrategy get() = strategies.firstOrNull { it.id == selectedStrategyId }
+    val runningStrategy get() = strategies.firstOrNull { it.id == runningStrategyId }
+    val isOn get() = phase == Phase.Running
+}
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val prefs = Prefs(app)
+    private val _state = MutableStateFlow(
+        UiState(
+            strategies = Strategies.load(app),
+            selectedStrategyId = prefs.strategyId,
+            youtubeWs = prefs.youtubeWs,
+            autostart = prefs.autostart,
+            workingStrategyIds = prefs.workingStrategies,
+            theme = prefs.theme,
+            dynamicColor = prefs.dynamicColor,
+            language = AppLocale.current(app),
+        )
+    )
+    val state: StateFlow<UiState> = _state.asStateFlow()
+
+    private var polling: Job? = null
+    private var lastPackets = -1L
+    private var lastPacketsAt = 0L
+    /** false until the user list was read once: editing an unread list would overwrite it. */
+    private var domainsLoaded = false
+
+    init {
+        AppLocale.migrate(app)
+        viewModelScope.launch { initialCheck() }
+        // the tile or the boot job changed something: show it
+        viewModelScope.launch { Controller.version.drop(1).collect { refreshStatus() } }
+    }
+
+    private suspend fun initialCheck() {
+        _state.update { it.copy(phase = Phase.Checking) }
+        val manager = RootManager.detect(getApplication())
+        _state.update { it.copy(rootManager = manager) }
+        if (!Root.available()) {
+            _state.update { it.copy(phase = Phase.NoRoot) }
+            return
+        }
+        if (!Controller.ensureDeployed(getApplication())) {
+            _state.update { it.copy(error = text(R.string.err_deploy)) }
+        }
+        _state.update { it.copy(moduleConflict = Zapret.moduleActive() == true) }
+        loadDomains()
+        refreshStatus()
+        refreshLog()
+    }
+
+    private suspend fun loadDomains() {
+        Zapret.readUserDomains()?.let { list ->
+            domainsLoaded = true
+            _state.update { it.copy(userDomains = list) }
+        }
+    }
+
+    /** Call from onStart/onStop of the activity: polls status and packets only while visible. */
+    fun setForeground(visible: Boolean) {
+        polling?.cancel()
+        if (!visible) return
+        // the app was away: the next counter read must not count the whole absence as 2 seconds
+        lastPackets = -1
+        _state.update { it.copy(language = AppLocale.current(getApplication())) }
+        polling = viewModelScope.launch {
+            while (isActive) {
+                val p = _state.value.phase
+                if (p == Phase.Running || p == Phase.Stopped) refreshStatus()
+                delay(2_000)
+            }
+        }
+    }
+
+    private suspend fun refreshStatus() {
+        if (_state.value.phase == Phase.NoRoot) return
+        when (val s = Zapret.status()) {
+            is Zapret.Status.Unknown -> {
+                // keep what we showed unless root itself is gone
+                if (!Root.available()) _state.update { it.copy(phase = Phase.NoRoot) }
+            }
+            Zapret.Status.Stopped -> {
+                lastPackets = -1
+                _state.update { st ->
+                    if (st.phase == Phase.Starting || st.phase == Phase.Stopping) st
+                    else st.copy(phase = Phase.Stopped, runningStrategyId = null, runningSince = null, pid = null,
+                        packets = 0, packetHistory = emptyList())
+                }
+            }
+            is Zapret.Status.Running -> {
+                val packets = Zapret.packets()
+                val now = SystemClock.elapsedRealtime()
+                var point: Long? = null
+                if (packets != null) {
+                    if (lastPackets >= 0 && packets >= lastPackets && now > lastPacketsAt) {
+                        point = (packets - lastPackets) * 2_000 / (now - lastPacketsAt)
+                    }
+                    lastPackets = packets; lastPacketsAt = now
+                }
+                _state.update { st ->
+                    if (st.phase == Phase.Starting || st.phase == Phase.Stopping) return@update st
+                    val sameRun = st.runningSince == s.since
+                    val history = if (sameRun) st.packetHistory else emptyList()
+                    st.copy(
+                        phase = Phase.Running,
+                        runningStrategyId = s.strategyId,
+                        runningSince = s.since,
+                        pid = s.pid,
+                        packets = packets ?: st.packets,
+                        packetHistory = if (point != null) (history + point).takeLast(60) else history,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun text(id: Int, vararg args: Any): String =
+        AppLocale.localized(getApplication()).getString(id, *args)
+
+    private fun failureText(o: Zapret.Outcome): String {
+        val what = text(
+            when (o.failure) {
+                Zapret.Failure.Deploy -> R.string.err_deploy
+                Zapret.Failure.Strategy -> R.string.err_strategy
+                Zapret.Failure.Nfqws -> R.string.err_nfqws
+                Zapret.Failure.Rules -> R.string.err_rules
+                Zapret.Failure.Busy -> R.string.err_busy
+                Zapret.Failure.OldProcess -> R.string.err_old_process
+                Zapret.Failure.Root -> R.string.err_root
+                Zapret.Failure.Unknown, null -> R.string.err_unknown
+            }
+        )
+        return if (o.log.isBlank()) what else what + "\n\n" + o.log.trim()
+    }
+
+    fun toggle() {
+        if (_state.value.isOn) stop() else start()
+    }
+
+    fun start() = launchBusy {
+        _state.update { it.copy(phase = Phase.Starting, error = null) }
+        val r = Controller.start(getApplication())
+        lastPackets = -1
+        _state.update { it.copy(phase = Phase.Stopped, packetHistory = emptyList(), error = if (r.ok) null else failureText(r)) }
+        refreshStatus()
+        refreshLog()
+    }
+
+    fun stop() = launchBusy {
+        _state.update { it.copy(phase = Phase.Stopping, error = null) }
+        val r = Controller.stop(getApplication())
+        _state.update { it.copy(phase = Phase.Stopped, error = if (r.ok) null else failureText(r)) }
+        refreshStatus()
+        refreshLog()
+    }
+
+    /** Picks a strategy; if zapert is running it restarts with it right away. */
+    fun selectStrategy(id: String) {
+        if (_state.value.strategies.none { it.id == id }) return
+        prefs.strategyId = id
+        _state.update { it.copy(selectedStrategyId = id) }
+        if (_state.value.isOn && _state.value.runningStrategyId != id) applyRunning()
+    }
+
+    fun setYoutubeWs(on: Boolean) {
+        prefs.youtubeWs = on
+        _state.update { it.copy(youtubeWs = on) }
+        if (_state.value.isOn) applyRunning()
+    }
+
+    private fun applyRunning() = launchBusy {
+        _state.update { it.copy(phase = Phase.Starting, error = null) }
+        val r = Controller.applyIfRunning(getApplication())
+        lastPackets = -1
+        _state.update { it.copy(phase = Phase.Stopped, error = if (r == null || r.ok) null else failureText(r)) }
+        refreshStatus()
+        refreshLog()
+    }
+
+    fun setAutostart(on: Boolean) {
+        prefs.autostart = on
+        _state.update { it.copy(autostart = on) }
+    }
+
+    fun refreshLog() {
+        viewModelScope.launch {
+            if (_state.value.phase == Phase.NoRoot) return@launch
+            val log = Zapret.readLog()
+            _state.update { it.copy(log = log) }
+        }
+    }
+
+    fun clearError() = _state.update { it.copy(error = null) }
+
+    /** Returns false if the text is not a domain. Restarts zapert if running so the list applies. */
+    fun addDomain(text: String): Boolean {
+        val d = Zapret.normalizeDomain(text) ?: return false
+        if (d in _state.value.userDomains) return true
+        saveDomains { it + d }
+        return true
+    }
+
+    fun removeDomain(domain: String) = saveDomains { it - domain }
+
+    private fun saveDomains(change: (List<String>) -> List<String>) = launchBusy {
+        if (!domainsLoaded) loadDomains()
+        if (!domainsLoaded) {
+            _state.update { it.copy(error = text(R.string.err_list_read)) }
+            return@launchBusy
+        }
+        val (saved, applied) = Controller.saveDomains(getApplication(), change(_state.value.userDomains))
+        if (!saved) {
+            _state.update { it.copy(error = text(R.string.err_list_write)) }
+        }
+        loadDomains()
+        if (applied != null && !applied.ok) _state.update { it.copy(error = failureText(applied)) }
+        refreshStatus()
+    }
+
+    /** Marks / unmarks a strategy as working for this user. */
+    fun toggleWorking(id: String) {
+        val set = _state.value.workingStrategyIds.let { if (id in it) it - id else it + id }
+        prefs.workingStrategies = set
+        _state.update { it.copy(workingStrategyIds = set) }
+    }
+
+    fun setTheme(mode: ThemeMode) {
+        prefs.theme = mode
+        _state.update { it.copy(theme = mode) }
+    }
+
+    fun setDynamicColor(on: Boolean) {
+        prefs.dynamicColor = on
+        _state.update { it.copy(dynamicColor = on) }
+    }
+
+    /** Changes the app language; the activity is recreated with the new strings. */
+    fun setLanguage(language: AppLanguage) {
+        prefs.language = language
+        AppLocale.apply(getApplication(), language)
+        _state.update { it.copy(language = language) }
+    }
+
+    /** Disables the old KernelSU module so only the app handles traffic. */
+    fun disableModule() = launchBusy {
+        if (!Controller.disableModule()) _state.update { it.copy(error = text(R.string.err_module)) }
+        _state.update { it.copy(moduleConflict = Zapret.moduleActive() == true) }
+    }
+
+    /** After NoRoot: ask for root again (the user may have granted it in the root manager). */
+    fun retryRoot() {
+        viewModelScope.launch { initialCheck() }
+    }
+
+    private fun launchBusy(block: suspend () -> Unit) {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            try {
+                block()
+            } finally {
+                _state.update { it.copy(busy = false) }
+                ZapretTileService.requestUpdate(getApplication())
+            }
+        }
+    }
+}

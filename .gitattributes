@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.bin binary
+app/src/main/assets/zapret/bin/nfqws2 binary
+app/src/main/assets/zapret/bin/nfqws2-arm binary

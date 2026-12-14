@@ -1,0 +1,122 @@
+[
+ {
+  "id": "general",
+  "name": "GENERAL",
+  "args": 74
+ },
+ {
+  "id": "alt",
+  "name": "ALT",
+  "args": 89
+ },
+ {
+  "id": "alt2",
+  "name": "ALT2",
+  "args": 74
+ },
+ {
+  "id": "alt3",
+  "name": "ALT3",
+  "args": 84
+ },
+ {
+  "id": "alt4",
+  "name": "ALT4",
+  "args": 90
+ },
+ {
+  "id": "alt5",
+  "name": "ALT5",
+  "args": 64
+ },
+ {
+  "id": "alt6",
+  "name": "ALT6",
+  "args": 74
+ },
+ {
+  "id": "alt7",
+  "name": "ALT7",
+  "args": 75
+ },
+ {
+  "id": "alt8",
+  "name": "ALT8",
+  "args": 78
+ },
+ {
+  "id": "alt9",
+  "name": "ALT9",
+  "args": 84
+ },
+ {
+  "id": "alt10",
+  "name": "ALT10",
+  "args": 80
+ },
+ {
+  "id": "alt11",
+  "name": "ALT11",
+  "args": 90
+ },
+ {
+  "id": "alt12",
+  "name": "ALT12",
+  "args": 88
+ },
+ {
+  "id": "alt13",
+  "name": "ALT13",
+  "args": 96
+ },
+ {
+  "id": "alt14",
+  "name": "ALT14",
+  "args": 87
+ },
+ {
+  "id": "exp",
+  "name": "EXP",
+  "args": 101
+ },
+ {
+  "id": "fake_tls_auto",
+  "name": "FAKE TLS AUTO",
+  "args": 92
+ },
+ {
+  "id": "fake_tls_auto_alt",
+  "name": "FAKE TLS AUTO ALT",
+  "args": 88
+ },
+ {
+  "id": "fake_tls_auto_alt2",
+  "name": "FAKE TLS AUTO ALT2",
+  "args": 84
+ },
+ {
+  "id": "fake_tls_auto_alt3",
+  "name": "FAKE TLS AUTO ALT3",
+  "args": 91
+ },
+ {
+  "id": "fake_tls_auto_alt4",
+  "name": "FAKE TLS AUTO ALT4",
+  "args": 93
+ },
+ {
+  "id": "simple_fake",
+  "name": "SIMPLE FAKE",
+  "args": 78
+ },
+ {
+  "id": "simple_fake_alt",
+  "name": "SIMPLE FAKE ALT",
+  "args": 80
+ },
+ {
+  "id": "simple_fake_alt2",
+  "name": "SIMPLE FAKE ALT2",
+  "args": 80
+ }
+]
