@@ -48,7 +48,7 @@ object Controller {
         val was = Zapret.status() as? Zapret.Status.Running
         if (was != null && !Zapret.stop().ok) return false
         val ok = Zapret.deploy(context)
-        if (was != null) Zapret.start(was.strategyId, was.youtubeWs)
+        if (was != null) Zapret.start(Strategies.orBase(context, was.strategyId), was.youtubeWs)
         return ok
     }
 
@@ -143,6 +143,28 @@ object Controller {
         if (!ensureDeployedLocked(app)) return@op Zapret.Outcome(false, Zapret.Failure.Deploy)
         Zapret.start(prefs.strategyId, prefs.youtubeWs)
     }
+
+    /**
+     * Installs an imported Flowseal pack (or, with null, goes back to the bundled one), then puts it on
+     * the phone. If zapert runs it is restarted with the new files; a strategy the new pack no longer
+     * has falls back to the base one. Returns the restart result, null if it was not running.
+     */
+    suspend fun setPack(context: Context, pack: PackConverter.Converted?): PackResult = op(context.applicationContext) {
+        val app = context.applicationContext
+        val prefs = Prefs(app)
+        if (pack != null) Pack.install(app, pack) else Pack.clear(app)
+        prefs.strategyId = Strategies.orBase(app, prefs.strategyId)
+        prefs.workingStrategies = prefs.workingStrategies.filter { id -> Strategies.load(app).any { it.id == id } }.toSet()
+        val was = Zapret.status() as? Zapret.Status.Running
+        if (was != null && !Zapret.stop().ok) return@op PackResult(deployed = false, restart = null)
+        val deployed = Zapret.deploy(app)
+        val restart = if (was == null) null
+            else Zapret.start(Strategies.orBase(app, was.strategyId), was.youtubeWs).also { prefs.wantRunning = it.ok }
+        PackResult(deployed, restart)
+    }
+
+    /** [deployed] false: saved in the app, goes to the phone on the next start. */
+    data class PackResult(val deployed: Boolean, val restart: Zapret.Outcome?)
 
     suspend fun disableModule(): Boolean = op(null) { Zapret.disableModule() }
 }

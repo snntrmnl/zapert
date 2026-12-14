@@ -1,6 +1,8 @@
 package app.zapert.ui
 
 import androidx.annotation.StringRes
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.zapert.MainViewModel
+import app.zapert.PackDialog
 import app.zapert.R
 import app.zapert.UiState
 import app.zapert.core.AppLanguage
@@ -119,8 +122,71 @@ internal fun SettingsScreen(state: UiState, vm: MainViewModel, about: () -> Unit
             stringResource(R.string.youtube_ws_note), style = Small, color = colors.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(14.dp))
+        PackSection(state, vm)
+        Spacer(Modifier.height(24.dp))
         Column(Modifier.panel()) { SettingLink(Glyph.Info, R.string.about, null, about) }
+    }
+}
+
+/** Flowseal strategy pack: version, update from GitHub, import a zip or folder, back to the bundled one. */
+@Composable
+private fun PackSection(state: UiState, vm: MainViewModel) {
+    val zip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::importPackZip) }
+    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { it?.let(vm::importPackFolder) }
+    val enabled = !state.packBusy && !state.busy
+    val pack = state.pack
+
+    SectionLabel(stringResource(R.string.pack_section))
+    Column(Modifier.panel()) {
+        val version = pack?.let {
+            stringResource(
+                if (it.imported) R.string.pack_version_imported else R.string.pack_version_bundled,
+                it.version, it.strategyCount,
+            )
+        }
+        SettingAction(Glyph.Refresh, R.string.pack_check, if (state.packBusy) stringResource(R.string.pack_working) else version, enabled) {
+            vm.checkPackUpdate()
+        }
+        SettingDivider()
+        SettingAction(Glyph.License, R.string.pack_import_zip, stringResource(R.string.pack_import_zip_hint), enabled) {
+            runCatching { zip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
+        }
+        SettingDivider()
+        SettingAction(Glyph.Layers, R.string.pack_import_folder, stringResource(R.string.pack_import_folder_hint), enabled) {
+            runCatching { folder.launch(null) }
+        }
+        if (pack?.imported == true) {
+            SettingDivider()
+            SettingAction(Glyph.Back, R.string.pack_reset, stringResource(R.string.pack_reset_hint, app.zapert.core.Pack.BUNDLED_VERSION), enabled) {
+                vm.resetPack()
+            }
+        }
+    }
+
+    when (val d = state.packDialog) {
+        is PackDialog.Offer -> OpusDialog(stringResource(R.string.pack_offer_title, d.release.version), vm::dismissPackDialog) {
+            val mb = if (d.release.size > 0) "%.1f".format(d.release.size / 1048576.0) else "?"
+            Text(stringResource(R.string.pack_offer_text, mb), style = Body)
+            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = vm::dismissPackDialog) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = { vm.acceptPackUpdate(d.release) }) { Text(stringResource(R.string.pack_install)) }
+            }
+        }
+        is PackDialog.Message -> OpusDialog(stringResource(R.string.pack_section), vm::dismissPackDialog) {
+            Text(d.text, style = Body)
+            TextButton(onClick = vm::dismissPackDialog, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(R.string.close))
+            }
+        }
+        null -> Unit
+    }
+}
+
+@Composable
+private fun SettingAction(icon: Glyph, @StringRes title: Int, summary: String?, enabled: Boolean, onClick: () -> Unit) {
+    SettingRow(icon, title, summary, Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)) {
+        Symbol(Glyph.Next, if (enabled) colors.onSurfaceVariant else colors.outlineVariant, 20.dp)
     }
 }
 
@@ -132,7 +198,7 @@ private fun SettingDivider() {
 
 @Composable
 private fun SettingLink(icon: Glyph, @StringRes title: Int, @StringRes value: Int?, open: () -> Unit) {
-    SettingRow(icon, title, value, Modifier.clickable(role = Role.Button, onClick = open)) {
+    SettingRow(icon, title, value?.let { stringResource(it) }, Modifier.clickable(role = Role.Button, onClick = open)) {
         Symbol(Glyph.Next, colors.onSurfaceVariant, 20.dp)
     }
 }
@@ -146,7 +212,7 @@ private fun SettingSwitch(
     enabled: Boolean,
     set: (Boolean) -> Unit,
 ) {
-    SettingRow(icon, title, summary, Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = set)) {
+    SettingRow(icon, title, stringResource(summary), Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = set)) {
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
@@ -155,7 +221,7 @@ private fun SettingSwitch(
 private fun SettingRow(
     icon: Glyph,
     @StringRes title: Int,
-    @StringRes summary: Int?,
+    summary: String?,
     modifier: Modifier,
     trailing: @Composable () -> Unit,
 ) {
@@ -169,12 +235,12 @@ private fun SettingRow(
             if (!large) Symbol(icon, colors.primary, 22.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(stringResource(title), style = Label)
-                if (summary != null && !large) Text(stringResource(summary), style = Small, color = colors.onSurfaceVariant)
+                if (summary != null && !large) Text(summary, style = Small, color = colors.onSurfaceVariant)
             }
             trailing()
         }
         if (summary != null && large) {
-            Text(stringResource(summary), Modifier.padding(top = 6.dp), style = Small, color = colors.onSurfaceVariant)
+            Text(summary, Modifier.padding(top = 6.dp), style = Small, color = colors.onSurfaceVariant)
         }
     }
 }

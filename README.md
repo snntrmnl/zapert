@@ -1,102 +1,109 @@
 # zapert
 
-Android-приложение для обхода блокировок DPI (YouTube, Discord и сайты из списков) на телефоне с root,
-без VPN и без модулей. Внутри [nfqws2](https://github.com/bol-van/zapret2) от bol-van и стратегии из пака
-[zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) от Flowseal.
-Обход блокировок — их работа, zapert только запускает её на телефоне.
+English · [Русский](README.ru.md)
 
-Код приложения написан с помощью ИИ (Claude).
+DPI bypass for rooted Android phones. zapert runs [nfqws2](https://github.com/bol-van/zapret2) by bol-van
+with the strategies from [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) by
+Flowseal. No VPN, no Magisk/KernelSU module, no reboot. The bypass itself is their work; zapert installs
+and controls it.
 
-## Установка
+The app code was written with AI assistance (Claude).
 
-APK — в [Releases](../../releases). После установки выдай приложению root в менеджере (KernelSU, Magisk,
-APatch) и включи обход. Если YouTube грузится с паузами, попробуй другие стратегии и переключатель
-YouTube WS в настройках.
+## Requirements
 
-## Что нужно
+- Android 10 or later, arm64 or ARMv7. The matching nfqws2 build is selected automatically.
+- Root: KernelSU, Magisk or APatch. The app uses `su`.
+- A kernel with NFQUEUE and connbytes support (standard GKI kernels have both).
 
-- Android 10+, процессор arm64 или ARMv7 (32-бит): nfqws2 под процессор приложение выбирает само.
-- Root (KernelSU, Magisk или APatch). Приложение просит root через `su`.
-- Ядро с NFQUEUE и connbytes (обычные GKI-ядра подходят).
+## Installation
 
-Zygisk не нужен. Перезагрузка не нужна.
+Download the APK from [Releases](../../releases), install it, grant root access in your root manager and
+turn the bypass on. If a site still does not load, try other strategies; for YouTube also try the
+YouTube WS option in Settings.
 
-## Что умеет
+## Features
 
-- Включение одним касанием, плитка в быстрых настройках (добавляется кнопкой из настроек), автозапуск
-  после загрузки.
-- Уведомление «zapert работает» с кнопкой «Остановить» (отключается в настройках). Это обычное
-  уведомление, а не фоновая служба: обход работает и без него, и при закрытом приложении.
-- Все 24 стратегии Flowseal, переключение на лету. Встроенной «рекомендованной» нет: какая работает,
-  зависит от оператора, рабочие отмечаешь звёздочкой сам.
-- Свои сайты в отдельном списке, обновления приложения его не трогают.
-- YouTube WS (приём Flowseal для googlevideo) — отдельным переключателем, по умолчанию выключен.
-- Журнал nfqws2, светлая и тёмная тема, Material You, русский и английский.
+- One-tap toggle, Quick Settings tile, start on boot.
+- All 24 Flowseal strategies, switchable while running. There is no built-in recommendation: what works
+  depends on the network, so you mark working strategies yourself.
+- Strategy updates: check GitHub for a new Flowseal release, or import a release zip or an unpacked
+  folder (Settings → Flowseal strategies). Packs that need a different nfqws2 are rejected.
+- Custom domain list. Changes are applied without restarting nfqws2; app updates do not touch it.
+- YouTube WS (Flowseal's TCP window trick for googlevideo) as a separate option, off by default.
+- Status notification with a Stop action (can be turned off). It is a regular notification, not a
+  foreground service: the bypass does not depend on the app process.
+- nfqws2 log, packet counter, light and dark theme, optional Material You, English and Russian.
 
-## Как работает
+## How it works
 
-1. При первом запуске и после обновления приложение копирует из `assets/zapret` в `/data/adb/zapert`
-   nfqws2, lua-скрипты, списки доменов, стратегии и `zapert.sh` (через промежуточную папку, с проверкой).
-2. `zapert.sh start <стратегия>` запускает сторожа, который запускает nfqws2 и ждёт его (`wait`, без опроса),
-   затем добавляет правила iptables/ip6tables в таблицу `mangle` (очередь NFQUEUE 201, цепочки
-   `zapert_out` / `zapert_in`). В очередь попадают только первые пакеты соединений на портах
-   YouTube/Discord, остальной трафик идёт мимо. Если правила не встали, запуск откатывается целиком.
-3. Сторож и nfqws2 выносятся из группы процессов приложения: закрытие или заморозка приложения их не
-   задевает. Упавший nfqws2 сторож поднимает сразу, но не больше 5 раз за 5 минут.
-4. Все команды управления идут через одну root-оболочку и одну очередь (приложение, плитка и автозапуск
-   не мешают друг другу), а на стороне скрипта — через блокировку.
+1. On first launch and after updates the app copies nfqws2, Lua scripts, domain lists, strategies and
+   `zapert.sh` from `assets/zapret` to `/data/adb/zapert`, through a staging directory with verification.
+2. `zapert.sh start <strategy>` starts a watchdog process that runs nfqws2, then adds iptables/ip6tables
+   rules to the `mangle` table (queue 201, chains `zapert_out` / `zapert_in`). The rules are appended
+   after the system's own mangle rules. If any rule fails, the start is rolled back.
+3. Only the first packets of each connection on the YouTube/Discord ports are queued. With YouTube WS on,
+   all outgoing TCP 443 packets are queued, because the window correction has to touch every packet.
+4. Traffic inside a VPN tunnel (`tun*`) is skipped, so zapert can stay on next to a VPN app.
+5. The watchdog and nfqws2 are moved out of the app's cgroup: closing the app does not stop the bypass.
+   The watchdog restarts nfqws2 if it exits, at most 5 times in 5 minutes.
+6. All control commands go through a single root shell and a single queue in the app (app, tile, boot job
+   and notification cannot interleave), and through a lock in the script.
 
-Обрабатывается только трафик самого телефона (`OUTPUT/INPUT`), раздача не трогается.
+Only the phone's own traffic is processed (`OUTPUT`/`INPUT`); tethered clients are not affected.
 
-## Известные ограничения
+## Known limitations
 
-- Профиль `GooglevideoWS` (YouTube WS) объявляет серверу TCP window scale = 1, а `wssize_compensate`
-  должен поправлять окно в каждом исходящем пакете соединения. Если пакеты ограничены первыми девятью
-  (connbytes), окно после этого схлопывается и видео подвисает. Поэтому на телефоне YouTube WS выключен
-  по умолчанию, а при включении через nfqws2 идут все исходящие пакеты на 443 (больше нагрузка).
+- YouTube WS changes the TCP window scale negotiated with googlevideo. If nfqws2 is restarted (strategy
+  change, crash), connections opened before the restart lose the correction and may slow down until the
+  player reconnects.
+- The YouTube app mostly uses QUIC. YouTube WS only affects TCP.
 
-## Стратегии
+## Strategies
 
-Все 24 стратегии `general*.bat` из zapret-discord-youtube 2.0.0 переведены скриптом
-[`tools/convert_strategies.py`](tools/convert_strategies.py): опции WinDivert (`--wf-*`) убраны, профили
-Game Filter выключены, YouTube WS в режиме `ws-disorder`. В файле стратегии одна строка — один аргумент nfqws2,
-`@LUA@`, `@LISTS@`, `@BIN@` заменяются путями на телефоне. Конвертер сначала проверяет весь набор и только
-потом заменяет файлы.
+The 24 `general*.bat` files from zapret-discord-youtube 2.0.0 are converted by
+[`tools/convert_strategies.py`](tools/convert_strategies.py): WinDivert options (`--wf-*`) are dropped,
+Game Filter profiles are disabled, YouTube WS uses the `ws-disorder` mode. Each strategy file holds one
+nfqws2 argument per line; `@LUA@`, `@LISTS@` and `@BIN@` are replaced with paths on the phone. The
+converter validates the whole set before replacing any file.
 
-Обновить стратегии из нового пака Flowseal:
+The app does the same conversion on the phone when a pack is imported or downloaded
+(`core/PackConverter.kt`, checked against the Python converter by `PackConverterTest`). To update the
+bundled set from a newer Flowseal pack:
 
 ```
-python tools/convert_strategies.py "<папка zapret-discord-youtube>" app/src/main/assets/zapret/strategies
+python tools/convert_strategies.py "<zapret-discord-youtube folder>" app/src/main/assets/zapret/strategies
 ```
 
-Версия nfqws2 должна совпадать с lua-скриптами пака (`NFQWS2_COMPAT_VER`). Сейчас: nfqws2 **v1.0.7**,
-из релиза zapret2: `binaries/android-arm64/nfqws2` (в assets `bin/nfqws2`), sha256
-`9eb655ece579569741cf6514fcef4b71838660b0f346b4a43c04cbde2bfca280`, и `binaries/android-arm/nfqws2`
-(в assets `bin/nfqws2-arm`), sha256 `9134edecfec1f405298680a67e49c03dadc3c9a25026438de55888426863befa`.
+The nfqws2 version must match the pack's Lua scripts (`NFQWS2_COMPAT_VER`). Current: nfqws2 **v1.0.7**
+from the zapret2 release, `binaries/android-arm64/nfqws2` (assets `bin/nfqws2`), sha256
+`9eb655ece579569741cf6514fcef4b71838660b0f346b4a43c04cbde2bfca280`, and `binaries/android-arm/nfqws2`
+(assets `bin/nfqws2-arm`), sha256 `9134edecfec1f405298680a67e49c03dadc3c9a25026438de55888426863befa`.
 
-## Сборка
+## Building
 
 ```
 JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" ./gradlew assembleDebug
 ```
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`. Проект открывается и в Android Studio.
+The APK is written to `app/build/outputs/apk/debug/`. The project also opens in Android Studio.
 
-Релиз (`assembleRelease`) подписывается ключом из `keystore.properties` рядом с `settings.gradle.kts`
-(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`; файл и ключ в git не попадают). Без него APK
-собирается неподписанным.
+`assembleRelease` signs with the key from `keystore.properties` next to `settings.gradle.kts`
+(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). The file and the key are not in git. Without
+it the release APK is unsigned.
 
-## Устройство кода
+## Code layout
 
-- `core/Root` — одна постоянная su-оболочка с общим тайм-аутом на команду.
-- `core/Zapret` — отдельные root-операции: установка файлов, запуск, остановка, статус, список сайтов.
-- `core/Controller` — единственное место, которое меняет состояние: очередь операций для приложения,
-  плитки и автозапуска.
-- `core/` — ещё стратегии, настройки, тема и язык, плитка, автозапуск (`BootReceiver` → `AutostartJob`).
-- `MainViewModel` — состояние для интерфейса, `ui/` — интерфейс ([docs/DESIGN.md](docs/DESIGN.md)).
-- `assets/zapret/zapert.sh` — всё, что выполняется на телефоне с root.
+- `core/Root`: one persistent su shell with a deadline per command.
+- `core/Zapret`: root operations (install files, start, stop, status, domain list, reload).
+- `core/Controller`: the only place that changes state; one queue for the app, tile, boot job and
+  notification.
+- `core/`: also strategies, settings, theme and language, tile, notification, autostart
+  (`BootReceiver` → `AutostartJob`).
+- `MainViewModel`: UI state. `ui/`: the interface ([docs/DESIGN.md](docs/DESIGN.md)).
+- `assets/zapret/zapert.sh`: everything that runs on the phone as root.
 
-## Лицензия
+## License
 
-[MIT](LICENSE). Сторонние компоненты (nfqws2 от bol-van, стратегии и скрипты от Flowseal) тоже под MIT,
-их тексты лицензий в [licenses/](licenses/) и в приложении на экране «О приложении».
+[MIT](LICENSE). nfqws2 (bol-van) and the Flowseal strategies and scripts are MIT as well. The nfqws2
+binaries statically link LuaJIT (MIT), libmnl (LGPL-2.1) and libnfnetlink / libnetfilter_queue (GPL-2.0);
+see [licenses/](licenses/). All license texts are also shown in the app under About.

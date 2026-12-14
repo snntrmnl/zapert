@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- only to check and download new Flowseal strategy packs from GitHub, on request -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- only to name the root manager in hints -->
     <queries>

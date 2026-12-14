@@ -1,12 +1,15 @@
 package app.zapert
 
 import android.app.Application
+import android.net.Uri
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.zapert.core.AppLanguage
 import app.zapert.core.AppLocale
 import app.zapert.core.Controller
+import app.zapert.core.Pack
+import app.zapert.core.PackConverter
 import app.zapert.core.Prefs
 import app.zapert.core.Root
 import app.zapert.core.RootManager
@@ -16,7 +19,9 @@ import app.zapert.core.Strategy
 import app.zapert.core.ThemeMode
 import app.zapert.core.Zapret
 import app.zapert.core.ZapretTileService
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +30,12 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+/** What the strategy-pack dialog shows. */
+sealed interface PackDialog {
+    data class Offer(val release: Pack.Release) : PackDialog
+    data class Message(val text: String) : PackDialog
+}
 
 enum class Phase {
     /** First check of root and status, nothing known yet. */
@@ -75,6 +86,11 @@ data class UiState(
     val dynamicColor: Boolean = false,
     val dynamicColorAvailable: Boolean = android.os.Build.VERSION.SDK_INT >= 31,
     val language: AppLanguage = AppLanguage.System,
+    /** Flowseal pack in use (bundled or imported). */
+    val pack: Pack.Info? = null,
+    /** A pack import, update check or download is running. */
+    val packBusy: Boolean = false,
+    val packDialog: PackDialog? = null,
     /** The phone's root manager, to name it in hints; Unknown gives generic ones. */
     val rootManager: RootManager = RootManager.Unknown,
 ) {
@@ -97,6 +113,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             theme = prefs.theme,
             dynamicColor = prefs.dynamicColor,
             language = AppLocale.current(app),
+            pack = Pack.info(app),
         )
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -251,6 +268,117 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.strategyId = id
         _state.update { it.copy(selectedStrategyId = id) }
         if (_state.value.isOn && _state.value.runningStrategyId != id) applyRunning()
+    }
+
+    // ---------- Flowseal strategy packs ----------
+
+    fun importPackZip(uri: Uri) = importPack {
+        getApplication<Application>().contentResolver.openInputStream(uri)?.use { Pack.readZip(it) }
+            ?: throw java.io.IOException("cannot open")
+    }
+
+    fun importPackFolder(uri: Uri) = importPack { Pack.readTree(getApplication(), uri) }
+
+    private fun importPack(read: suspend () -> Map<String, ByteArray>) = packJob {
+        val files = try {
+            withContext(Dispatchers.IO) { read() }
+        } catch (e: PackConverter.PackError) {
+            return@packJob packError(e)
+        } catch (e: Exception) {
+            return@packJob packMessage(text(R.string.pack_err_read))
+        }
+        installPack(files)
+    }
+
+    /** Looks up the latest Flowseal release on GitHub and offers it if it differs from the current pack. */
+    fun checkPackUpdate() = packJob {
+        val r = Pack.latestRelease().getOrElse { e -> return@packJob packMessage(networkError(e)) }
+        val current = _state.value.pack?.version
+        if (r.version == current) packMessage(text(R.string.pack_up_to_date, r.version))
+        else _state.update { it.copy(packDialog = PackDialog.Offer(r)) }
+    }
+
+    fun acceptPackUpdate(release: Pack.Release) = packJob {
+        _state.update { it.copy(packDialog = null) }
+        val files = try {
+            Pack.download(release)
+        } catch (e: PackConverter.PackError) {
+            return@packJob packError(e)
+        } catch (e: Exception) {
+            return@packJob packMessage(networkError(e))
+        }
+        installPack(files)
+    }
+
+    fun resetPack() = packJob {
+        val r = Controller.setPack(getApplication(), null)
+        afterPack()
+        packMessage(listOfNotNull(text(R.string.pack_reset_done, Pack.BUNDLED_VERSION), packResultNote(r)).joinToString("\n\n"))
+    }
+
+    fun dismissPackDialog() = _state.update { it.copy(packDialog = null) }
+
+    private suspend fun installPack(files: Map<String, ByteArray>) {
+        val converted = try {
+            withContext(Dispatchers.Default) { PackConverter.convert(files) }
+        } catch (e: PackConverter.PackError) {
+            return packError(e)
+        }
+        val r = try {
+            Controller.setPack(getApplication(), converted)
+        } catch (e: Exception) {
+            return packMessage(text(R.string.pack_err_save))
+        }
+        afterPack()
+        val done = text(R.string.pack_installed, converted.version, converted.strategies.size)
+        packMessage(listOfNotNull(done, packResultNote(r)).joinToString("\n\n"))
+    }
+
+    private fun packResultNote(r: Controller.PackResult): String? = when {
+        r.restart != null && !r.restart.ok -> failureText(r.restart)
+        !r.deployed -> text(R.string.pack_on_next_start)
+        else -> null
+    }
+
+    /** Strategies, selection and marks may have changed with the pack. */
+    private suspend fun afterPack() {
+        val app = getApplication<Application>()
+        _state.update {
+            it.copy(
+                strategies = Strategies.load(app),
+                selectedStrategyId = prefs.strategyId,
+                workingStrategyIds = prefs.workingStrategies,
+                pack = Pack.info(app),
+            )
+        }
+        refreshStatus()
+    }
+
+    private fun packError(e: PackConverter.PackError) = packMessage(
+        when (e.kind) {
+            PackConverter.PackError.Kind.NotAPack -> text(R.string.pack_err_not_a_pack)
+            PackConverter.PackError.Kind.NoBase -> text(R.string.pack_err_not_a_pack)
+            PackConverter.PackError.Kind.Compat -> text(R.string.pack_err_compat, e.detail, PackConverter.ENGINE_COMPAT)
+            PackConverter.PackError.Kind.TooBig -> text(R.string.pack_err_too_big)
+            PackConverter.PackError.Kind.Invalid -> text(R.string.pack_err_invalid, e.detail)
+        }
+    )
+
+    /** "Could not reach GitHub" plus the short technical reason, for a bug report. */
+    private fun networkError(e: Throwable) =
+        text(R.string.pack_err_network) + "\n\n" + (e.message?.take(160) ?: e.javaClass.simpleName)
+
+    private fun packMessage(t: String) = _state.update { it.copy(packDialog = PackDialog.Message(t)) }
+
+    private fun packJob(block: suspend () -> Unit) {
+        if (_state.value.packBusy || _state.value.busy) return
+        _state.update { it.copy(packBusy = true) }
+        viewModelScope.launch {
+            try { block() } finally {
+                _state.update { it.copy(packBusy = false) }
+                ZapretTileService.requestUpdate(getApplication())
+            }
+        }
     }
 
     fun setYoutubeWs(on: Boolean) {

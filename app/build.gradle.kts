@@ -13,7 +13,7 @@ android {
         applicationId = "io.github.snntrmnl.zapert"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0.0"
     }
 
@@ -56,6 +56,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    lint {
+        // the lifecycle library's LiveData check crashes on PackConverter.kt; the app has no LiveData
+        disable += "NullSafeMutableLiveData"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -91,4 +96,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1")
+
+    // PackConverterTest: plain JVM; org.json from android.jar is only a stub there
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

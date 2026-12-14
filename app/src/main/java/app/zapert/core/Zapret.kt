@@ -36,7 +36,7 @@ object Zapret {
 
     private fun stamp(context: Context): String {
         val pi = context.packageManager.getPackageInfo(context.packageName, 0)
-        return "${pi.longVersionCode}-${pi.lastUpdateTime}"
+        return "${pi.longVersionCode}-${pi.lastUpdateTime}-${Pack.stamp(context)}"
     }
 
     /** arm64 build where the CPU has it (faster, and new chips have no 32-bit mode), else the 32-bit ARM one. */
@@ -58,6 +58,7 @@ object Zapret {
             withContext(Dispatchers.IO) {
                 stage.deleteRecursively()
                 copyAssetDir(context, "zapret", stage)
+                Pack.overlay(context, stage)  // an imported Flowseal pack replaces the bundled one
             }
         } catch (e: CancellationException) {
             throw e
