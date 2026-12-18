@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0
+
+New look.
+
+- Dark, almost monochrome theme with grey cards and lighter type. The light theme follows the same
+  style. With Material You on, the accent color comes from the wallpaper.
+- A plain round power button instead of the animated ring. It shows clearly when the bypass is on, off,
+  switching, or waiting for root. The home screen no longer scrolls.
+- Icon-only bottom bar. The highlight slides between tabs; hold and drag a finger along the bar to
+  switch.
+- About is now behind the (i) button at the top of Settings.
+- Strategy groups expand downwards instead of sliding in from the side.
+- White app icon.
+
 ## 1.0.0
 
 First release.
