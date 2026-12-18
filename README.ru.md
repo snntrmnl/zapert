@@ -2,8 +2,8 @@
 
 [English](README.md) · Русский
 
-Приложение, которое возвращает YouTube и Discord на Android-телефоне с root. Без VPN, без модулей и без
-перезагрузок: поставили, нажали кнопку, работает.
+Приложение для обхода блокировок YouTube и Discord на Android-телефонах с root. Работает без VPN, без
+модулей и без перезагрузок.
 
 Внутри работает [nfqws2](https://github.com/bol-van/zapret2) от bol-van со стратегиями из
 [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) от Flowseal, теми же, что многие

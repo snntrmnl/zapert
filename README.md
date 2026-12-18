@@ -2,8 +2,8 @@
 
 English · [Русский](README.ru.md)
 
-An app that gets YouTube and Discord working again on a rooted Android phone. No VPN, no modules, no
-reboots: install it, press the button, done.
+An app that bypasses YouTube and Discord blocking on rooted Android phones. It works without a VPN,
+modules or reboots.
 
 Under the hood it runs [nfqws2](https://github.com/bol-van/zapret2) by bol-van with the strategies from
 [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) by Flowseal, the same ones many
