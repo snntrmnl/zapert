@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Window theme only; the UI is drawn by Compose (ui/). -->
-    <color name="window_background">#F6F6F8</color>
+    <color name="window_background">#F4F4F4</color>
     <style name="Theme.Zapert" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

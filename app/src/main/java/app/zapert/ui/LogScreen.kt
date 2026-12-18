@@ -1,6 +1,5 @@
 package app.zapert.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +28,7 @@ internal fun LogScreen(state: UiState, refresh: () -> Unit, home: () -> Unit) {
     val access = state.phase != Phase.NoRoot && state.phase != Phase.Checking
     val enabled = state.acceptsCommands
     Column(
-        Modifier.fillMaxSize().padding(start = Gutter, end = Gutter, bottom = 16.dp),
+        Modifier.fillMaxSize().padding(horizontal = Gutter, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (access) {
@@ -42,17 +41,14 @@ internal fun LogScreen(state: UiState, refresh: () -> Unit, home: () -> Unit) {
                     Text(stringResource(R.string.process_name), style = Heading)
                     state.pid?.let { Text(stringResource(R.string.process_id, it), style = Mono, color = colors.onSurfaceVariant) }
                 }
-                IconKey(
-                    Glyph.Refresh, stringResource(R.string.refresh), refresh, enabled,
-                    color = colors.onPrimaryContainer, background = colors.primaryContainer,
-                )
+                IconKey(Glyph.Refresh, stringResource(R.string.refresh), refresh, enabled)
             }
         }
         when {
             !access -> Box(Modifier.verticalScroll(rememberScrollState())) {
                 AccessNotice(state.phase, stringResource(R.string.log_root, stringResource(R.string.app_name)), home)
             }
-            state.log.isBlank() -> Box(Modifier.verticalScroll(rememberScrollState())) {
+            state.log.isBlank() -> Box(Modifier.panel().verticalScroll(rememberScrollState())) {
                 EmptyView(Glyph.Log, stringResource(R.string.no_log), stringResource(R.string.log_hint))
             }
             else -> LogText(state.log, Modifier.fillMaxSize().panel())
@@ -77,7 +73,7 @@ internal fun FailureDialog(log: String, onClose: () -> Unit) {
         Text(stringResource(R.string.startup_log), color = colors.error, style = Label)
         LogText(
             log.ifBlank { stringResource(R.string.no_log) },
-            Modifier.fillMaxWidth().heightIn(max = 380.dp).background(colors.surface, KeyShape),
+            Modifier.fillMaxWidth().heightIn(max = 380.dp).panel(),
         )
         Action(stringResource(R.string.close), onClose)
     }

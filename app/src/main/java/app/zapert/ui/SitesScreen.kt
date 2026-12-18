@@ -1,17 +1,19 @@
 package app.zapert.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -82,6 +84,7 @@ internal fun SitesScreen(state: UiState, vm: MainViewModel, home: () -> Unit) {
     }
     LazyColumn(
         Modifier.fillMaxWidth().padding(horizontal = Gutter),
+        contentPadding = PaddingValues(vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (!access) {
@@ -95,8 +98,8 @@ internal fun SitesScreen(state: UiState, vm: MainViewModel, home: () -> Unit) {
             }
             item {
                 Row(
-                    Modifier.fillMaxWidth().panel()
-                        .border(1.dp, if (problem == null) colors.outlineVariant else colors.error, SheetShape)
+                    Modifier.fillMaxWidth().background(colors.surfaceContainer, CircleShape)
+                        .border(1.dp, if (problem == null) colors.outlineVariant else colors.error, CircleShape)
                         .padding(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -149,7 +152,7 @@ internal fun SitesScreen(state: UiState, vm: MainViewModel, home: () -> Unit) {
                 ) {
                     Symbol(Glyph.Globe, colors.onSurfaceVariant, 20.dp)
                     Spacer(Modifier.width(12.dp))
-                    Text(domain, Modifier.weight(1f), style = Body)
+                    Text(domain, Modifier.weight(1f), style = Label)
                     IconKey(
                         Glyph.Trash, stringResource(R.string.remove_domain, domain), { deleting = domain },
                         enabled, colors.onSurfaceVariant,
@@ -157,7 +160,6 @@ internal fun SitesScreen(state: UiState, vm: MainViewModel, home: () -> Unit) {
                 }
             }
         }
-        item { Spacer(Modifier.height(12.dp)) }
     }
     deleting?.let { domain ->
         OpusDialog(stringResource(R.string.confirm_removal), onDismiss = { deleting = null }) {

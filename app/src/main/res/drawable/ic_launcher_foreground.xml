@@ -5,16 +5,16 @@
     android:viewportWidth="108" android:viewportHeight="108">
     <group android:translateX="24.7" android:translateY="23.25">
         <!-- Split shackle and sparks -->
-        <path android:fillColor="#FFDCE1FA"
+        <path android:fillColor="#FFFFFFFF"
             android:pathData="M5,33 V26 C5,18 11,13 18,13 Q25.5,13 28,20 L25.5,21.3 25.5,20 23.2,23 Q22,18.6 18,18.6 C13.8,18.6 10.7,21.6 10.7,26 V33 Z
                 M27.5,16.3 L30,10 30.5,12 34,8.5 31.3,15 30.8,13.4 Z
                 M29.5,19 L34,15.8 33.6,17.1 37.5,15.5 33,19 33.4,17.7 Z" />
         <!-- Chain and guide bar -->
-        <path android:fillColor="#FFDCE1FA" android:fillType="evenOdd"
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
             android:pathData="M18,32.09 L47.75,14.914 A5.7,5.7 0,0 1,53.45,24.786 L32.3,36.997 28,32 Z
                 M23.58,31.5 L48.89,16.888 A3.42,3.42 0,0 1,52.31,22.812 L31.54,34.804 28.7,31.5 Z" />
         <!-- Clockwise cutters at 6.16 viewport units along the bar and tip. -->
-        <path android:fillColor="#FFDCE1FA"
+        <path android:fillColor="#FFFFFFFF"
             android:pathData="M22.086,30.355 L21.467,27.375 24.134,25.835 24.753,28.815 Z
                 M27.42,27.275 L26.802,24.295 29.469,22.755 30.088,25.735 Z
                 M32.755,24.195 L32.137,21.215 34.804,19.675 35.422,22.655 Z
@@ -28,7 +28,7 @@
                 M41.275,31.191 L41.894,34.172 39.226,35.712 38.608,32.731 Z
                 M35.941,34.271 L36.559,37.252 33.892,38.792 33.273,35.811 Z" />
         <!-- Motor housing doubles as the lock body -->
-        <path android:fillColor="#FFDCE1FA" android:fillType="evenOdd"
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
             android:pathData="M2,36 L5.3,31.5 H28.6 L32.8,37 29,49 25,52 H5 L2,49 Z
                 M14.1,42.4 A4,4 0,1 1,18.5,42.4 L19.7,48.5 H12.9 Z
                 M4.5,41 L10,39.6 V41.7 L4.5,43.1 Z M4.5,45 L10,43.6 V45.7 L4.5,47.1 Z

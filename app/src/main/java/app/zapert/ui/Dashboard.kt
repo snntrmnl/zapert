@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,8 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -44,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -52,8 +51,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.zapert.MainViewModel
 import app.zapert.Phase
 import app.zapert.R
-import app.zapert.core.RootManager
 import app.zapert.UiState
+import app.zapert.core.RootManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -71,62 +70,109 @@ internal fun Dashboard(state: UiState, vm: MainViewModel, onStrategies: () -> Un
         Phase.Stopped -> R.string.stopped
         Phase.Running -> R.string.running
     })
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val largeText = (LocalDensity.current.fontScale - 1f).coerceIn(0f, 1f)
-        val reserved = if (locked || checking) 310.dp + 156.dp * largeText else 394.dp + 106.dp * largeText
-        val diameter = minOf(maxWidth - Gutter * 2, (maxHeight - reserved).coerceIn(196.dp, 324.dp))
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
-                .padding(horizontal = Gutter, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (state.moduleConflict) {
-                Conflict(state.acceptsCommands, vm::disableModule)
-                Spacer(Modifier.height(12.dp))
-            }
-            Spacer(Modifier.weight(1f))
-            Signal(diameter, state.phase, status, state.acceptsCommands) {
-                // first time on: ask for the notification permission once (Android 13+)
+    val headline = when (state.phase) {
+        Phase.Running -> stringResource(R.string.bypass_running)
+        Phase.Stopped -> stringResource(R.string.bypass_stopped)
+        else -> status
+    }
+    BoxWithConstraints(
+        Modifier.fillMaxSize().padding(horizontal = Gutter, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val regularHeight = when {
+            state.moduleConflict -> 640.dp
+            locked -> 510.dp
+            else -> 410.dp
+        }
+        val compact = maxHeight < regularHeight * scale
+        val split = !checking && (state.moduleConflict || locked) && maxWidth >= 440.dp && maxHeight < 340.dp * scale
+        val tight = maxHeight < (if (state.moduleConflict) 440.dp else 220.dp) * scale
+        val needsRoot = locked || checking
+        val power: @Composable () -> Unit = {
+            PowerButton(state, status, compact) {
+                // First time on: ask for the notification permission once (Android 13+).
                 if (!state.isOn && state.notification) askNotification(false)
                 vm.toggle()
             }
-            Spacer(Modifier.height(6.dp))
-            AnimatedContent(
-                status,
-                transitionSpec = { fadeIn(tween(190)) togetherWith fadeOut(tween(100)) },
-                label = "status",
-            ) {
-                Text(
-                    it, style = Display, textAlign = TextAlign.Center,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
+        }
+        val summary: @Composable () -> Unit = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                AnimatedContent(
+                    if (tight) status else headline,
+                    transitionSpec = { fadeIn(tween(190)) togetherWith fadeOut(tween(100)) },
+                    label = "status",
+                ) {
+                    Text(
+                        it, style = if (compact) Label else Display, textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                if (needsRoot) {
+                    Spacer(Modifier.height(if (compact) 4.dp else 10.dp))
+                    Hint(when {
+                        checking -> rootText(state.rootManager, R.string.root_prompt, R.string.root_prompt_generic)
+                        retried -> rootText(state.rootManager, R.string.root_denied, R.string.root_denied_generic)
+                        else -> stringResource(R.string.root_explanation)
+                    })
+                } else {
+                    StrategyLink(state, compact, onStrategies)
+                    if (state.isOn) Uptime(state.runningSince, compact)
+                }
             }
-            Spacer(Modifier.height(6.dp))
-            when (state.phase) {
-                Phase.Running -> Uptime(state.runningSince)
-                Phase.Stopped -> Hint(stringResource(R.string.tap_to_start))
-                Phase.Starting -> Hint(state.selectedStrategy?.name.orEmpty())
-                Phase.Stopping -> Hint(state.runningStrategy?.name.orEmpty())
-                Phase.NoRoot -> Hint(if (retried) rootText(state.rootManager, R.string.root_denied, R.string.root_denied_generic) else stringResource(R.string.root_explanation))
-                Phase.Checking -> Hint(rootText(state.rootManager, R.string.root_prompt, R.string.root_prompt_generic))
+        }
+        val controls: @Composable () -> Unit = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // Root can be revoked while a conflict is still reported. Keep the
+                // warning visible and reserve the action area for retrying root.
+                if (state.moduleConflict && needsRoot) {
+                    ConflictTitle(Modifier.panel(colors.errorContainer).padding(horizontal = 12.dp, vertical = 6.dp))
+                    Spacer(Modifier.height(6.dp))
+                }
+                if (compact) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        power()
+                        summary()
+                    }
+                } else {
+                    power()
+                    Spacer(Modifier.height(24.dp))
+                    summary()
+                }
+                if (!tight && !needsRoot) {
+                    state.NextStrategyHint()
+                    if (state.phase == Phase.Stopped) Hint(stringResource(R.string.tap_to_start))
+                }
+                AnimatedVisibility(visible = state.showRunningStrategy) {
+                    Packets(state.packets, state.packetHistory, compact)
+                }
             }
-            Spacer(Modifier.height(if (locked) 30.dp else 22.dp))
-            Spacer(Modifier.weight(1f))
+        }
+        val support: @Composable () -> Unit = {
             if (locked) {
-                RootHelp(state.rootManager, enabled = !state.busy) {
+                RootHelp(state.rootManager, enabled = !state.busy, compact = compact) {
                     retried = true
                     vm.retryRoot()
                 }
-            } else if (!checking) {
-                StrategyLink(state, onStrategies)
-                AnimatedVisibility(visible = state.showRunningStrategy) {
-                    Column {
-                        Spacer(Modifier.height(12.dp))
-                        Packets(state.packets, state.packetHistory)
-                    }
-                }
+            } else if (state.moduleConflict && !checking) {
+                Conflict(state.acceptsCommands, vm::disableModule, compact)
             }
-            Spacer(Modifier.weight(if (locked || checking) 2f else .45f))
+        }
+        if (split) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { controls() }
+                Column(Modifier.weight(1f)) { support() }
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 24.dp),
+            ) {
+                val warningFirst = state.moduleConflict && !needsRoot && !compact
+                if (warningFirst) support()
+                controls()
+                if (!warningFirst) support()
+            }
         }
     }
 }
@@ -137,7 +183,7 @@ private fun Hint(text: String) {
 }
 
 @Composable
-private fun Uptime(since: Long?) {
+private fun Uptime(since: Long?, compact: Boolean) {
     if (since == null) {
         Hint(stringResource(R.string.bypass))
         return
@@ -155,20 +201,26 @@ private fun Uptime(since: Long?) {
     }
     Text(
         stringResource(R.string.uptime, seconds / 3600, seconds / 60 % 60, seconds % 60),
-        color = colors.primary, style = Body.copy(fontFeatureSettings = "tnum"), textAlign = TextAlign.Center,
+        color = colors.onSurfaceVariant, style = (if (compact) Small else Body).copy(fontFeatureSettings = "tnum"),
+        textAlign = TextAlign.Center,
     )
 }
 
 @Composable
-private fun RootHelp(manager: RootManager, enabled: Boolean, retry: () -> Unit) {
-    Column(Modifier.fillMaxWidth().panel().padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+private fun RootHelp(manager: RootManager, enabled: Boolean, compact: Boolean, retry: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().panel().padding(if (compact) 10.dp else 18.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 16.dp),
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Symbol(Glyph.Key, colors.secondary, 22.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(rootText(manager, R.string.root_path_fmt, R.string.root_path_generic), style = Label)
-                Text(stringResource(R.string.grant_root, stringResource(R.string.app_name)), color = colors.onSurfaceVariant)
-            }
+            if (!compact) Symbol(Glyph.Key, colors.secondary, 22.dp)
+            Text(rootText(manager, R.string.root_path_fmt, R.string.root_path_generic), style = if (compact) Small else Label)
         }
+        Text(
+            stringResource(R.string.grant_root, stringResource(R.string.app_name)),
+            Modifier.weight(1f, fill = false), color = colors.onSurfaceVariant,
+            style = if (compact) Small else Body, overflow = TextOverflow.Ellipsis,
+        )
         Action(stringResource(R.string.retry), retry, Glyph.Refresh, enabled = enabled)
     }
 }
@@ -194,26 +246,44 @@ internal fun UiState.NextStrategyHint() {
 }
 
 @Composable
-private fun StrategyLink(state: UiState, onClick: () -> Unit) {
+private fun StrategyLink(state: UiState, compact: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().panel().clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 15.dp),
+        Modifier.heightIn(min = 48.dp).clip(CardShape)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.strategy), onClick = onClick)
+            .padding(horizontal = if (compact) 4.dp else 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Badge(colors.tertiary) { Symbol(Glyph.Layers, colors.tertiary) }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(R.string.strategy), style = Small, color = colors.onSurfaceVariant)
-            Text(state.displayStrategy(), style = Heading)
-            state.NextStrategyHint()
-        }
-        Symbol(Glyph.Next, colors.onSurfaceVariant, 21.dp)
+        Text(
+            state.displayStrategy(), Modifier.weight(1f, fill = false),
+            style = if (compact) Small else Label, color = colors.onSurfaceVariant, textAlign = TextAlign.Center,
+            maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.width(4.dp))
+        Symbol(Glyph.Next, colors.onSurfaceVariant, 18.dp)
     }
 }
 
 @Composable
-private fun Packets(total: Long, history: List<Long>) {
-    Column(Modifier.fillMaxWidth().panel().padding(horizontal = 18.dp, vertical = 16.dp)) {
+private fun Packets(total: Long, history: List<Long>, compact: Boolean) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        // The column above has already measured the status, strategy and uptime.
+        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        if (compact || maxHeight < 136.dp * scale) {
+            Text(
+                stringResource(R.string.packets) + "  " + stringResource(R.string.packet_total, total),
+                Modifier.padding(top = 4.dp), style = Small, textAlign = TextAlign.Center,
+            )
+        } else {
+            val chart = maxHeight >= 244.dp * scale
+            val hint = maxHeight >= 306.dp * scale && maxWidth >= 310.dp * scale
+            PacketCard(total, history, chart, hint)
+        }
+    }
+}
+
+@Composable
+private fun PacketCard(total: Long, history: List<Long>, chart: Boolean, hint: Boolean) {
+    Column(Modifier.padding(top = 20.dp).fillMaxWidth().panel().padding(horizontal = 18.dp, vertical = 16.dp)) {
         Text(stringResource(R.string.packets), style = Small, color = colors.onSurfaceVariant)
         FlowRow(
             Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -233,6 +303,7 @@ private fun Packets(total: Long, history: List<Long>) {
                 }
             }
         }
+        if (!chart) return@Column
         Spacer(Modifier.height(14.dp))
         Histogram(history)
         Spacer(Modifier.height(8.dp))
@@ -246,8 +317,10 @@ private fun Packets(total: Long, history: List<Long>) {
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Text(stringResource(R.string.packets_hint), style = Small, color = colors.onSurfaceVariant)
+        if (hint) {
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.packets_hint), style = Small, color = colors.onSurfaceVariant)
+        }
     }
 }
 
@@ -262,7 +335,6 @@ private fun Histogram(history: List<Long>) {
         val step = size.width / 60f
         val stroke = step * .58f
         val base = size.height - stroke / 2f
-        val gradient = Brush.verticalGradient(listOf(bar, bar.copy(alpha = .48f)))
         repeat(60) { index ->
             val x = (index + .5f) * step
             val n = history.getOrNull(index - 60 + history.size) ?: 0L
@@ -271,7 +343,7 @@ private fun Histogram(history: List<Long>) {
                 drawCircle(dot, stroke / 2, start)
             } else {
                 val height = ((base - stroke / 2) * n / peak).coerceAtLeast(1.dp.toPx())
-                drawLine(gradient, start, Offset(x, base - height), stroke, StrokeCap.Round)
+                drawLine(bar, start, Offset(x, base - height), stroke, StrokeCap.Round)
             }
         }
     }

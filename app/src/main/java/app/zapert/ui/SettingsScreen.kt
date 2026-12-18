@@ -19,9 +19,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,10 +31,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.zapert.MainViewModel
 import app.zapert.PackDialog
@@ -60,7 +62,7 @@ private fun AppLanguage.label() = when (this) {
 }
 
 @Composable
-internal fun SettingsScreen(state: UiState, vm: MainViewModel, about: () -> Unit) {
+internal fun SettingsScreen(state: UiState, vm: MainViewModel) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     val dismiss = { picker = null }
     val context = LocalContext.current
@@ -83,26 +85,23 @@ internal fun SettingsScreen(state: UiState, vm: MainViewModel, about: () -> Unit
             Spacer(Modifier.height(20.dp))
         }
         SectionLabel(stringResource(R.string.appearance))
-        Column(Modifier.panel()) {
+        CardGroup {
             SettingLink(Glyph.Theme, R.string.theme, state.theme.label()) { picker = Picker.Theme }
             if (state.dynamicColorAvailable) {
-                SettingDivider()
                 SettingSwitch(
                     Glyph.Palette, R.string.material_you, R.string.wallpaper_colors,
                     state.dynamicColor, true, vm::setDynamicColor,
                 )
             }
-            SettingDivider()
             SettingLink(Glyph.Globe, R.string.language, state.language.label()) { picker = Picker.Language }
         }
         Spacer(Modifier.height(24.dp))
         SectionLabel(stringResource(R.string.behavior))
-        Column(Modifier.panel()) {
+        CardGroup {
             SettingSwitch(
                 Glyph.Power, R.string.autostart, R.string.autostart_hint,
                 state.autostart, state.acceptsPreferences, vm::setAutostart,
             )
-            SettingDivider()
             SettingSwitch(
                 Glyph.Bell, R.string.notification, R.string.notification_hint,
                 state.notification && state.notificationAllowed, true,
@@ -110,9 +109,7 @@ internal fun SettingsScreen(state: UiState, vm: MainViewModel, about: () -> Unit
                 vm.setNotification(on)
                 if (on && !state.notificationAllowed) askNotification(true)
             }
-            SettingDivider()
-            SettingLink(Glyph.Tiles, R.string.qs_tile, R.string.qs_tile_hint) { addQuickSettingsTile(context) }
-            SettingDivider()
+            SettingAction(Glyph.Tiles, R.string.qs_tile, stringResource(R.string.qs_tile_hint), true) { addQuickSettingsTile(context) }
             SettingSwitch(
                 Glyph.Pulse, R.string.youtube_ws, R.string.youtube_ws_hint,
                 state.youtubeWs, state.acceptsPreferences, vm::setYoutubeWs,
@@ -124,8 +121,6 @@ internal fun SettingsScreen(state: UiState, vm: MainViewModel, about: () -> Unit
         )
         Spacer(Modifier.height(14.dp))
         PackSection(state, vm)
-        Spacer(Modifier.height(24.dp))
-        Column(Modifier.panel()) { SettingLink(Glyph.Info, R.string.about, null, about) }
     }
 }
 
@@ -138,7 +133,7 @@ private fun PackSection(state: UiState, vm: MainViewModel) {
     val pack = state.pack
 
     SectionLabel(stringResource(R.string.pack_section))
-    Column(Modifier.panel()) {
+    CardGroup {
         val version = pack?.let {
             stringResource(
                 if (it.imported) R.string.pack_version_imported else R.string.pack_version_bundled,
@@ -148,16 +143,13 @@ private fun PackSection(state: UiState, vm: MainViewModel) {
         SettingAction(Glyph.Refresh, R.string.pack_check, if (state.packBusy) stringResource(R.string.pack_working) else version, enabled) {
             vm.checkPackUpdate()
         }
-        SettingDivider()
         SettingAction(Glyph.License, R.string.pack_import_zip, stringResource(R.string.pack_import_zip_hint), enabled) {
             runCatching { zip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }
         }
-        SettingDivider()
         SettingAction(Glyph.Layers, R.string.pack_import_folder, stringResource(R.string.pack_import_folder_hint), enabled) {
             runCatching { folder.launch(null) }
         }
         if (pack?.imported == true) {
-            SettingDivider()
             SettingAction(Glyph.Back, R.string.pack_reset, stringResource(R.string.pack_reset_hint, app.zapert.core.Pack.BUNDLED_VERSION), enabled) {
                 vm.resetPack()
             }
@@ -168,16 +160,14 @@ private fun PackSection(state: UiState, vm: MainViewModel) {
         is PackDialog.Offer -> OpusDialog(stringResource(R.string.pack_offer_title, d.release.version), vm::dismissPackDialog) {
             val mb = if (d.release.size > 0) "%.1f".format(d.release.size / 1048576.0) else "?"
             Text(stringResource(R.string.pack_offer_text, mb), style = Body)
-            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = vm::dismissPackDialog) { Text(stringResource(R.string.cancel)) }
-                TextButton(onClick = { vm.acceptPackUpdate(d.release) }) { Text(stringResource(R.string.pack_install)) }
+            Action(stringResource(R.string.pack_install), { vm.acceptPackUpdate(d.release) })
+            TextButton(onClick = vm::dismissPackDialog, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(stringResource(R.string.cancel), style = Body)
             }
         }
         is PackDialog.Message -> OpusDialog(stringResource(R.string.pack_section), vm::dismissPackDialog) {
             Text(d.text, style = Body)
-            TextButton(onClick = vm::dismissPackDialog, modifier = Modifier.align(Alignment.End)) {
-                Text(stringResource(R.string.close))
-            }
+            Action(stringResource(R.string.close), vm::dismissPackDialog)
         }
         null -> Unit
     }
@@ -191,15 +181,12 @@ private fun SettingAction(icon: Glyph, @StringRes title: Int, summary: String?, 
 }
 
 @Composable
-private fun SettingDivider() {
-    val inset = if (LocalDensity.current.fontScale > 1.3f) 18.dp else 54.dp
-    HorizontalDivider(Modifier.padding(start = inset, end = 18.dp), color = colors.outlineVariant)
-}
-
-@Composable
-private fun SettingLink(icon: Glyph, @StringRes title: Int, @StringRes value: Int?, open: () -> Unit) {
-    SettingRow(icon, title, value?.let { stringResource(it) }, Modifier.clickable(role = Role.Button, onClick = open)) {
-        Symbol(Glyph.Next, colors.onSurfaceVariant, 20.dp)
+private fun SettingLink(icon: Glyph, @StringRes title: Int, @StringRes value: Int, open: () -> Unit) {
+    val inline = LocalDensity.current.fontScale <= 1.3f
+    val text = stringResource(value)
+    SettingRow(icon, title, if (inline) null else text, Modifier.clickable(role = Role.Button, onClick = open)) {
+        if (inline) Text(text, style = Body, color = colors.onSurfaceVariant)
+        else Symbol(Glyph.Next, colors.onSurfaceVariant, 20.dp)
     }
 }
 
@@ -213,7 +200,15 @@ private fun SettingSwitch(
     set: (Boolean) -> Unit,
 ) {
     SettingRow(icon, title, stringResource(summary), Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = set)) {
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        val accent = LocalAccent.current
+        Switch(
+            checked = checked, onCheckedChange = null, enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = accent.onColor, checkedTrackColor = accent.color,
+                uncheckedThumbColor = colors.onSurfaceVariant, uncheckedTrackColor = colors.surfaceVariant,
+                uncheckedBorderColor = Color.Transparent,
+            ),
+        )
     }
 }
 
@@ -226,13 +221,13 @@ private fun SettingRow(
     trailing: @Composable () -> Unit,
 ) {
     val large = LocalDensity.current.fontScale > 1.3f
-    Column(modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 15.dp)) {
+    Column(Modifier.groupRow().then(modifier).padding(horizontal = 16.dp, vertical = 15.dp)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 34.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!large) Symbol(icon, colors.primary, 22.dp)
+            if (!large) Symbol(icon, colors.onSurface, 24.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(stringResource(title), style = Label)
                 if (summary != null && !large) Text(summary, style = Small, color = colors.onSurfaceVariant)
@@ -255,40 +250,49 @@ private fun <T> ChoiceDialog(
     select: (T) -> Unit,
 ) {
     OpusDialog(stringResource(title), dismiss) {
-        Column(Modifier.selectableGroup()) {
+        CardGroup(Modifier.selectableGroup()) {
             options.forEach { option ->
                 val selected = option == selection
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    Modifier.groupRow().heightIn(min = 56.dp)
                         .selectable(selected, role = Role.RadioButton) {
                             dismiss()
                             if (!selected) select(option)
-                        }.padding(vertical = 8.dp, horizontal = 4.dp),
+                        }.padding(vertical = 8.dp, horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected, onClick = null)
-                    Text(stringResource(label(option)), style = Body)
+                    Text(stringResource(label(option)), style = Label)
                 }
             }
         }
         TextButton(onClick = dismiss, modifier = Modifier.align(Alignment.End)) {
-            Text(stringResource(R.string.cancel))
+            Text(stringResource(R.string.cancel), style = Body)
         }
     }
 }
 
 @Composable
-internal fun Conflict(enabled: Boolean, disable: () -> Unit) {
+internal fun ConflictTitle(modifier: Modifier = Modifier, compact: Boolean = true) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Symbol(Glyph.Warning, colors.onErrorContainer)
+        Text(stringResource(R.string.conflict), style = if (compact) Body else Heading, color = colors.onErrorContainer)
+    }
+}
+
+@Composable
+internal fun Conflict(enabled: Boolean, disable: () -> Unit, compact: Boolean = false) {
     Column(
-        Modifier.fillMaxWidth().background(colors.errorContainer, SheetShape).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxWidth().background(colors.errorContainer, CardShape).padding(if (compact) 10.dp else 18.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Symbol(Glyph.Warning, colors.onErrorContainer)
-            Text(stringResource(R.string.conflict), style = Heading, color = colors.onErrorContainer)
-        }
-        Text(stringResource(R.string.conflict_hint, stringResource(R.string.app_name)), color = colors.onErrorContainer)
+        ConflictTitle(compact = compact)
+        Text(
+            stringResource(R.string.conflict_hint, stringResource(R.string.app_name)),
+            if (compact) Modifier.weight(1f, fill = false) else Modifier,
+            color = colors.onErrorContainer, style = if (compact) Small else Body, overflow = TextOverflow.Ellipsis,
+        )
         Action(stringResource(R.string.disable_module), disable, color = colors.error, onColor = colors.onError, enabled = enabled)
     }
 }

@@ -2,9 +2,11 @@ package app.zapert.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
@@ -21,11 +23,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.zapert.MainViewModel
-import app.zapert.core.PickState
 import app.zapert.R
 import app.zapert.UiState
 import app.zapert.core.Controller.PickProgress
 import app.zapert.core.Controller.PickResult
+import app.zapert.core.PickState
 
 /** Progress of the strategy picker, then its result with the strategies to mark as working. */
 @Composable
@@ -40,7 +42,7 @@ internal fun PickDialog(pick: PickState, state: UiState, vm: MainViewModel) {
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.Running(p: PickProgress?, vm: MainViewModel) {
+private fun ColumnScope.Running(p: PickProgress?, vm: MainViewModel) {
     Text(stringResource(R.string.pick_note), style = Small, color = colors.onSurfaceVariant)
     Text(
         when (p) {
@@ -51,17 +53,20 @@ private fun androidx.compose.foundation.layout.ColumnScope.Running(p: PickProgre
         style = Body,
     )
     if (p is PickProgress.Testing) {
-        LinearProgressIndicator(progress = { p.index.toFloat() / p.total }, modifier = Modifier.fillMaxWidth())
+        LinearProgressIndicator(
+            progress = { p.index.toFloat() / p.total }, modifier = Modifier.fillMaxWidth(),
+            trackColor = colors.outlineVariant,
+        )
     } else {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
+        LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = colors.outlineVariant)
     }
     if (p != PickProgress.Stopping) {
-        TextButton(onClick = vm::cancelPick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pick_cancel)) }
+        Action(stringResource(R.string.pick_cancel), vm::cancelPick)
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.Finished(r: PickResult, state: UiState, vm: MainViewModel) {
+private fun ColumnScope.Finished(r: PickResult, state: UiState, vm: MainViewModel) {
     when (r) {
         PickResult.NothingBlocked -> Message(stringResource(R.string.pick_nothing_blocked), vm)
         PickResult.VpnActive -> Message(stringResource(R.string.pick_vpn), vm)
@@ -76,42 +81,44 @@ private fun androidx.compose.foundation.layout.ColumnScope.Finished(r: PickResul
                 style = Small, color = colors.onSurfaceVariant,
             )
             if (r.cancelled) Text(stringResource(R.string.pick_cancelled), style = Small, color = colors.error)
-            Column {
+            CardGroup {
                 r.scores.forEach { s ->
                     val on = s.id in chosen
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        Modifier.groupRow().heightIn(min = 56.dp)
                             .toggleable(on, enabled = s.passed > 0, role = Role.Checkbox) {
                                 chosen = if (it) chosen + s.id else chosen - s.id
-                            },
+                            }.padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(on, onCheckedChange = null, enabled = s.passed > 0)
-                        Text(s.name, Modifier.weight(1f), style = Body)
-                        Text(
-                            if (s.ms != null) stringResource(R.string.pick_score, s.passed, total, s.ms)
-                            else stringResource(R.string.pick_score_none, s.passed, total),
-                            style = Small,
-                            color = if (s.passed == total) colors.primary else colors.onSurfaceVariant,
-                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(s.name, style = Label)
+                            Text(
+                                if (s.ms != null) stringResource(R.string.pick_score, s.passed, total, s.ms)
+                                else stringResource(R.string.pick_score_none, s.passed, total),
+                                style = Small, color = colors.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
             Text(stringResource(R.string.pick_limits), style = Small, color = colors.onSurfaceVariant)
-            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = vm::closePick) { Text(stringResource(R.string.close)) }
-                TextButton(
-                    onClick = { vm.applyPick(chosen, r.scores.firstOrNull { it.id in chosen }?.id) },
-                    enabled = chosen.isNotEmpty() && state.acceptsPreferences,
-                ) { Text(stringResource(R.string.pick_apply)) }
+            Action(
+                stringResource(R.string.pick_apply),
+                onClick = { vm.applyPick(chosen, r.scores.firstOrNull { it.id in chosen }?.id) },
+                enabled = chosen.isNotEmpty() && state.acceptsPreferences,
+            )
+            TextButton(onClick = vm::closePick, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(stringResource(R.string.close), style = Body)
             }
         }
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.Message(text: String, vm: MainViewModel) {
+private fun ColumnScope.Message(text: String, vm: MainViewModel) {
     Text(text, style = Body)
-    TextButton(onClick = vm::closePick, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.close)) }
+    Action(stringResource(R.string.close), vm::closePick)
 }

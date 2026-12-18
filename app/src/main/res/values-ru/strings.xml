@@ -9,8 +9,6 @@
     <string name="credit_role_libs">Библиотеки в составе nfqws2</string>
     <string name="credit_role_engine">Движок обхода DPI</string>
     <string name="credit_role_strategies">Стратегии, Lua-скрипты, списки доменов</string>
-    <string name="credit_role_app">Код приложения написан с помощью ИИ</string>
-    <string name="credit_role_owner">Идея, тестирование, решения</string>
 
     <string name="home">Главная</string>
     <string name="strategies">Стратегии</string>
@@ -30,6 +28,8 @@
     <string name="stopping">Остановка</string>
     <string name="stopped">Выключено</string>
     <string name="running">Включено</string>
+    <string name="bypass_running">Обход включён</string>
+    <string name="bypass_stopped">Обход выключен</string>
     <string name="tap_to_start">Нажмите, чтобы включить</string>
     <string name="uptime">В работе %1$02d:%2$02d:%3$02d</string>
     <string name="root_prompt">Предоставьте root-доступ в %1$s.</string>

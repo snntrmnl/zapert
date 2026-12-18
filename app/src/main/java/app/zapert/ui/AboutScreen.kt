@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -71,27 +70,27 @@ internal fun AboutScreen() {
 @Composable
 private fun Credit(item: Credits.Item, read: () -> Unit) {
     val links = LocalUriHandler.current
+    val name = item.title ?: item.author
     val link = item.url
     val open = if (link == null) Modifier else Modifier.clickable(
-        role = Role.Button, onClickLabel = stringResource(R.string.open_project, item.title),
+        role = Role.Button, onClickLabel = stringResource(R.string.open_project, name),
     ) { links.openUri(link) }
-    Column(Modifier.fillMaxWidth().panel()) {
+    CardGroup {
         Column(
-            Modifier.fillMaxWidth().then(open).padding(18.dp),
+            Modifier.groupRow().then(open).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(item.author, style = Heading, modifier = Modifier.weight(1f))
                 if (link != null) Symbol(Glyph.External, colors.onSurfaceVariant, 19.dp)
             }
-            Text(stringResource(item.role))
-            Text(item.title, style = Mono, color = colors.onSurfaceVariant)
+            item.role?.let { Text(stringResource(it)) }
+            item.title?.let { Text(it, style = Mono, color = colors.onSurfaceVariant) }
         }
         if (item.licenseAsset != null) {
-            HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = colors.outlineVariant)
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.license_for, item.title), onClick = read)
+                Modifier.groupRow().heightIn(min = 56.dp)
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.license_for, name), onClick = read)
                     .padding(horizontal = 18.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -126,7 +125,7 @@ private fun LicenseDialog(item: Credits.Item, dismiss: () -> Unit) {
         ) {
             SelectionContainer(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(item.title, style = Heading)
+                    Text(item.title ?: item.author, style = Heading)
                     Text(text, style = Body)
                 }
             }

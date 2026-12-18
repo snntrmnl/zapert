@@ -2,51 +2,61 @@
 
 English · [Русский](README.ru.md)
 
-DPI bypass for rooted Android phones. zapert runs [nfqws2](https://github.com/bol-van/zapret2) by bol-van
-with the strategies from [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) by
-Flowseal. No VPN, no Magisk/KernelSU module, no reboot. The bypass itself is their work; zapert installs
-and controls it.
+An app that gets YouTube and Discord working again on a rooted Android phone. No VPN, no modules, no
+reboots: install it, press the button, done.
 
-The app code was written with AI assistance (Claude).
+Under the hood it runs [nfqws2](https://github.com/bol-van/zapret2) by bol-van with the strategies from
+[zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) by Flowseal, the same ones many
+people use on Windows. zapert puts all of it behind one button. The bypass itself is their work; zapert
+just installs it on the phone and runs it.
 
-## Requirements
+The app code was written with AI assistance. The idea, the testing and the decisions about what the app
+should be are mine.
 
-- Android 10 or later, arm64 or ARMv7. The matching nfqws2 build is selected automatically.
-- Root: KernelSU, Magisk or APatch. The app uses `su`.
-- A kernel with NFQUEUE and connbytes support (standard GKI kernels have both).
+## What you need
 
-## Tested on
+- Android 10 or later, arm64 or ARMv7 (almost any phone from the last few years).
+- Root via KernelSU, Magisk or APatch.
+- A kernel with NFQUEUE and connbytes. Standard GKI kernels have both, so usually there is nothing to do.
 
-So far zapert has been tested on one phone: OPPO Find X8 Ultra (Snapdragon 8 Elite, arm64), ColorOS 17
-(Android 17), GKI kernel 6.6, KernelSU 3.3.0, Russian mobile network.
+## Getting started
 
-Magisk, APatch, Android 10–16 and ARMv7 phones are supported by the code but have not been tested yet.
-If it works (or does not) on your device, please open an issue with the phone model, Android version,
-root manager and the log from the Log tab.
+1. Download the APK from [Releases](../../releases) and install it.
+2. Open the app and allow root when your root manager asks.
+3. Press the big button on the home screen.
 
-## Installation
+If a site still does not load, open the Strategies tab and tap "Find a working strategy": the app tries every
+option and tells you which ones work on your network. For YouTube you can also turn on YouTube WS in
+Settings.
 
-Download the APK from [Releases](../../releases), install it, grant root access in your root manager and
-turn the bypass on. If a site still does not load, try other strategies; for YouTube also try the
-YouTube WS option in Settings.
+## What it does
 
-## Features
+- Turns on with one tap, from a Quick Settings tile, or by itself when the phone boots.
+- All 24 Flowseal strategies, switchable without stopping the bypass. Which one is best depends on your
+  ISP, so you mark the ones that work and the app remembers them.
+- Picks a strategy for you: finds what is blocked on your connection, tries each strategy in turn and
+  shows the results. The YouTube video stream and QUIC cannot be checked this way, so confirm the result
+  by watching a couple of videos.
+- Updates strategies: checks for a new Flowseal release, or takes a release zip or an unpacked folder
+  (Settings → Flowseal strategies). If the new strategies need a different nfqws2, the app says so and
+  keeps what you have.
+- Your own list of sites, if you need to unblock something else. Changes apply right away, no restart.
+- A notification with a Stop button. You can turn it off: the bypass keeps running without the app in
+  memory.
+- nfqws2 log, packet counter, light and dark theme, wallpaper colors (Material You), English and Russian.
 
-- One-tap toggle, Quick Settings tile, start on boot.
-- All 24 Flowseal strategies, switchable while running. There is no built-in recommendation: what works
-  depends on the network, so you mark working strategies yourself.
-- Strategy test: finds which endpoints are blocked without the bypass, tries every strategy against
-  them (HTTPS, 8 s per endpoint, throttled connections count as blocked) and offers to mark the working
-  ones. QUIC and the YouTube video stream itself are not tested.
-- Strategy updates: check GitHub for a new Flowseal release, or import a release zip or an unpacked
-  folder (Settings → Flowseal strategies). Packs that need a different nfqws2 are rejected.
-- Custom domain list. Changes are applied without restarting nfqws2; app updates do not touch it.
-- YouTube WS (Flowseal's TCP window trick for googlevideo) as a separate option, off by default.
-- Status notification with a Stop action (can be turned off). It is a regular notification, not a
-  foreground service: the bypass does not depend on the app process.
-- nfqws2 log, packet counter, light and dark theme, optional Material You, English and Russian.
+## If something is wrong
+
+- **A site does not open.** Try "Find a working strategy" or switch a few strategies by hand. ISPs block in
+  different ways, there is no single strategy that works everywhere.
+- **YouTube stutters.** Turn on YouTube WS in Settings. After a strategy change the player sometimes needs
+  to reconnect: restart the video.
+- **You found a bug, or the app does not work on your phone.** Open an [issue](../../issues) with the
+  phone model, Android version, root manager and the log from the Log tab. It helps a lot.
 
 ## How it works
+
+For those curious about what happens under the hood.
 
 1. On first launch and after updates the app copies nfqws2, Lua scripts, domain lists, strategies and
    `zapert.sh` from `assets/zapret` to `/data/adb/zapert`, through a staging directory with verification.

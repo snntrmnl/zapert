@@ -3,6 +3,10 @@ package app.zapert.ui
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +23,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,7 +69,7 @@ internal fun StrategiesScreen(state: UiState, choose: (String) -> Unit, toggleWo
     val working = state.strategies.filter { it.id in state.workingStrategyIds }
     val current = if (state.showRunningStrategy) state.runningStrategyId else state.selectedStrategyId
     val rows: @Composable (List<Strategy>) -> Unit = { variants ->
-        Column(Modifier.selectableGroup()) {
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             variants.forEach { variant ->
                 StrategyRow(
                     variant, selected = variant.id == current, working = variant.id in state.workingStrategyIds,
@@ -77,7 +80,7 @@ internal fun StrategiesScreen(state: UiState, choose: (String) -> Unit, toggleWo
     }
 
     LazyColumn(
-        Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = Gutter, vertical = 10.dp),
+        Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = Gutter, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item("current") { CurrentStrategy(state, current, toggleWorking) }
@@ -95,7 +98,7 @@ internal fun StrategiesScreen(state: UiState, choose: (String) -> Unit, toggleWo
         if (working.isNotEmpty()) {
             item("working") {
                 Box(Modifier.padding(top = 8.dp)) { SectionLabel(stringResource(R.string.working_strategies)) }
-                Column(Modifier.panel()) { rows(working) }
+                CardGroup { rows(working) }
             }
         }
         item("families") {
@@ -103,7 +106,7 @@ internal fun StrategiesScreen(state: UiState, choose: (String) -> Unit, toggleWo
         }
         groups.forEach { (family, variants) ->
             item(family.name) {
-                Column(Modifier.fillMaxWidth().panel()) {
+                CardGroup {
                     val title = family.title
                     if (title == null) rows(variants)
                     else VariantGroup(title, variants.size) { rows(variants) }
@@ -116,9 +119,9 @@ internal fun StrategiesScreen(state: UiState, choose: (String) -> Unit, toggleWo
 @Composable
 private fun CurrentStrategy(state: UiState, id: String?, toggleWorking: (String) -> Unit) {
     val name = state.displayStrategy()
-    val tint = colors.onPrimaryContainer
+    val tint = colors.onSurface
     Row(
-        Modifier.fillMaxWidth().panel(colors.primaryContainer)
+        Modifier.fillMaxWidth().panel()
             .padding(start = 18.dp, end = 8.dp, top = 18.dp, bottom = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -127,7 +130,7 @@ private fun CurrentStrategy(state: UiState, id: String?, toggleWorking: (String)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 stringResource(if (state.showRunningStrategy) R.string.active_strategy else R.string.selected_strategy),
-                color = tint, style = Small,
+                color = colors.onSurfaceVariant, style = Small,
             )
             Text(name, color = tint, style = Heading)
             state.NextStrategyHint()
@@ -143,7 +146,7 @@ private fun VariantGroup(@StringRes title: Int, count: Int, content: @Composable
     var expanded by rememberSaveable { mutableStateOf(false) }
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "family")
     Row(
-        Modifier.fillMaxWidth().clickable(
+        Modifier.groupRow().clickable(
             role = Role.Button,
             onClickLabel = stringResource(if (expanded) R.string.collapse else R.string.expand),
         ) { expanded = !expanded }.padding(horizontal = 18.dp, vertical = 15.dp),
@@ -159,12 +162,11 @@ private fun VariantGroup(@StringRes title: Int, count: Int, content: @Composable
         }
         Box(Modifier.rotate(rotation)) { Symbol(Glyph.Down, colors.onSurfaceVariant, 22.dp) }
     }
-    AnimatedVisibility(expanded) {
-        Column(Modifier.padding(bottom = 6.dp)) {
-            HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = colors.outlineVariant)
-            content()
-        }
-    }
+    AnimatedVisibility(
+        visible = expanded,
+        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+    ) { content() }
 }
 
 @Composable
@@ -177,7 +179,7 @@ private fun StrategyRow(
     toggleWorking: (String) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(end = 8.dp),
+        Modifier.groupRow().padding(end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -188,7 +190,7 @@ private fun StrategyRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = selected, enabled = enabled, onClick = null)
-            Text(strategy.name, style = if (selected) Label else Body, color = if (selected) colors.primary else colors.onSurface)
+            Text(strategy.name, style = Label, color = if (selected) colors.primary else colors.onSurface)
         }
         WorkingStar(strategy.name, working) { toggleWorking(strategy.id) }
     }

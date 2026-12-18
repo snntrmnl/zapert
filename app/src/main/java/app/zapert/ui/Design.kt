@@ -3,6 +3,7 @@ package app.zapert.ui
 import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,48 +63,51 @@ import app.zapert.Phase
 import app.zapert.R
 import app.zapert.core.ThemeMode
 
+private val Ink = Color(0xFF141414)
+private val Paper = Color(0xFFF2F2F2)
 private val Night = darkColorScheme(
-    // Graphite: near-monochrome, one soft periwinkle accent for "on" (in the spirit of Material You
-    // on a neutral wallpaper). No neon gradients.
-    background = Color(0xFF121316), surface = Color(0xFF121316),
-    surfaceContainer = Color(0xFF1D1E22), surfaceContainerHigh = Color(0xFF28292E),
-    onBackground = Color(0xFFE5E5EA), onSurface = Color(0xFFE5E5EA),
-    onSurfaceVariant = Color(0xFFABACB5), outline = Color(0xFF8B8C95), outlineVariant = Color(0xFF3A3B41),
-    primary = Color(0xFFB8C2EC), onPrimary = Color(0xFF22294A),
-    primaryContainer = Color(0xFF363C58), onPrimaryContainer = Color(0xFFDCE1FA),
-    secondary = Color(0xFFC4C3D3), onSecondary = Color(0xFF2D2D3A),
-    tertiary = Color(0xFFD5C1D6), onTertiary = Color(0xFF3A2B3C),
-    error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
-    errorContainer = Color(0xFF4A2629), onErrorContainer = Color(0xFFFFDAD6),
-    surfaceVariant = Color(0xFF34353B),
+    background = Color(0xFF0A0A0A), onBackground = Paper,
+    surface = Ink, onSurface = Paper, surfaceTint = Color.Transparent,
+    surfaceContainer = Color(0xFF1F1F1F), surfaceContainerHigh = Color(0xFF2A2A2A),
+    surfaceVariant = Color(0xFF3C3C3C), onSurfaceVariant = Color(0xFF9A9A9A),
+    outline = Color(0xFF888888), outlineVariant = Color(0xFF3C3C3C),
+    primary = Color.White, onPrimary = Color.Black,
+    primaryContainer = Color(0xFF2E2E2E), onPrimaryContainer = Color.White,
+    secondary = Paper, onSecondary = Ink, tertiary = Paper, onTertiary = Ink,
+    error = Color.White, onError = Color.Black,
+    errorContainer = Color(0xFF2A2A2A), onErrorContainer = Paper,
 )
 
 private val Day = lightColorScheme(
-    background = Color(0xFFF6F6F8), surface = Color(0xFFF6F6F8),
-    surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFECECF0),
-    onBackground = Color(0xFF1B1B1F), onSurface = Color(0xFF1B1B1F),
-    onSurfaceVariant = Color(0xFF5B5C65), outline = Color(0xFF787983), outlineVariant = Color(0xFFE1E1E7),
-    primary = Color(0xFF4D5578), onPrimary = Color.White,
-    primaryContainer = Color(0xFFDDE1F6), onPrimaryContainer = Color(0xFF2C3352),
-    secondary = Color(0xFF5D5C6C), onSecondary = Color.White,
-    tertiary = Color(0xFF6D5A6E), onTertiary = Color.White,
-    error = Color(0xFFB3261E), onError = Color.White,
-    errorContainer = Color(0xFFF9DEDC), onErrorContainer = Color(0xFF601410),
-    surfaceVariant = Color(0xFFE4E4EA),
+    background = Color(0xFFF4F4F4), onBackground = Ink,
+    surface = Color.White, onSurface = Ink, surfaceTint = Color.Transparent,
+    surfaceContainer = Color(0xFFEFEFEF), surfaceContainerHigh = Color(0xFFE6E6E6),
+    surfaceVariant = Color(0xFFC9C9C9), onSurfaceVariant = Color(0xFF585858),
+    outline = Color(0xFF707070), outlineVariant = Color(0xFFCCCCCC),
+    primary = Ink, onPrimary = Color.White,
+    primaryContainer = Color(0xFFE2E2E2), onPrimaryContainer = Ink,
+    secondary = Ink, onSecondary = Color.White, tertiary = Ink, onTertiary = Color.White,
+    error = Ink, onError = Color.White,
+    errorContainer = Color(0xFFE6E6E6), onErrorContainer = Ink,
 )
 
 internal val colors: ColorScheme
     @Composable get() = MaterialTheme.colorScheme
 
-internal val SheetShape = RoundedCornerShape(26.dp)
-internal val KeyShape = RoundedCornerShape(16.dp)
+internal data class Accent(val color: Color, val onColor: Color)
+private val DefaultAccent = Accent(Color(0xFF4C8DFF), Color.White)
+internal val LocalAccent = staticCompositionLocalOf { DefaultAccent }
+
+internal val SheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+internal val CardShape = RoundedCornerShape(24.dp)
+private val ActionShape = RoundedCornerShape(28.dp)
 internal val Gutter = 20.dp
 
-internal val Display = TextStyle(fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1.1).sp)
-internal val Title = TextStyle(fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.7).sp)
-internal val Heading = TextStyle(fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp)
-internal val Label = TextStyle(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
-internal val Body = TextStyle(fontSize = 15.sp, lineHeight = 21.sp)
+internal val Display = TextStyle(fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.Light, letterSpacing = (-0.6).sp)
+internal val Title = TextStyle(fontSize = 28.sp, lineHeight = 35.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp)
+internal val Heading = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Normal)
+internal val Label = TextStyle(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Normal)
+internal val Body = TextStyle(fontSize = 16.sp, lineHeight = 22.sp)
 internal val Small = TextStyle(fontSize = 14.sp, lineHeight = 20.sp)
 internal val Mono = TextStyle(fontSize = 13.sp, lineHeight = 19.sp, fontFamily = FontFamily.Monospace)
 
@@ -114,10 +119,13 @@ internal fun OpusTheme(mode: ThemeMode, dynamic: Boolean, content: @Composable (
         ThemeMode.Light -> false
     }
     val context = LocalContext.current
-    val scheme = remember(context, LocalConfiguration.current, dark, dynamic) {
+    val (scheme, accent) = remember(context, LocalConfiguration.current, dark, dynamic) {
         if (dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        } else if (dark) Night else Day
+            val palette = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            palette to Accent(palette.primary, palette.onPrimary)
+        } else {
+            (if (dark) Night else Day) to DefaultAccent
+        }
     }
     val window = LocalActivity.current?.window
     val view = LocalView.current
@@ -130,14 +138,29 @@ internal fun OpusTheme(mode: ThemeMode, dynamic: Boolean, content: @Composable (
         }
     }
     MaterialTheme(colorScheme = scheme) {
-        CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
+        CompositionLocalProvider(
+            LocalContentColor provides scheme.onSurface,
+            LocalAccent provides accent,
+        ) {
             ProvideTextStyle(Body, content)
         }
     }
 }
 
 @Composable
-internal fun Modifier.panel(color: Color = colors.surfaceContainer) = clip(SheetShape).background(color)
+internal fun Modifier.panel(color: Color = colors.surfaceContainer) = clip(CardShape).background(color)
+
+@Composable
+internal fun CardGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxWidth().clip(CardShape),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        content = content,
+    )
+}
+
+@Composable
+internal fun Modifier.groupRow() = fillMaxWidth().background(colors.surfaceContainer)
 
 @Composable
 internal fun labelsFit(labels: List<String>, style: TextStyle, available: Dp): Boolean {
@@ -148,7 +171,7 @@ internal fun labelsFit(labels: List<String>, style: TextStyle, available: Dp): B
 
 @Composable
 internal fun SectionLabel(text: String) {
-    Text(text, style = Small.copy(fontWeight = FontWeight.Medium), color = colors.primary,
+    Text(text, style = Small, color = colors.onSurfaceVariant,
         modifier = Modifier.padding(start = 8.dp, bottom = 10.dp))
 }
 
@@ -158,16 +181,17 @@ internal fun IconKey(
     description: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
-    color: Color = colors.onSurface,
-    background: Color = Color.Transparent,
+    color: Color = colors.primary,
+    background: Color = colors.surfaceContainerHigh,
 ) {
     Box(
-        Modifier.size(48.dp).clip(CircleShape).background(background)
+        Modifier.size(56.dp).clip(CircleShape).background(background)
+            .border(1.dp, colors.outlineVariant, CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Symbol(icon, if (enabled) color else colors.outline)
+        Symbol(icon, if (enabled) color else colors.outline, 25.dp)
     }
 }
 
@@ -181,7 +205,7 @@ internal fun Action(
     enabled: Boolean = true,
 ) {
     Row(
-        Modifier.fillMaxWidth().defaultMinSize(minHeight = 54.dp).clip(CircleShape)
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).clip(ActionShape)
             .background(if (enabled) color else colors.surfaceContainerHigh)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 13.dp),
@@ -207,11 +231,12 @@ internal fun Badge(color: Color, content: @Composable BoxScope.() -> Unit) {
 internal fun OpusDialog(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.widthIn(max = 480.dp).fillMaxWidth().panel()
+            Modifier.widthIn(max = 480.dp).fillMaxWidth().panel(colors.surface)
+                .border(1.dp, colors.outlineVariant, CardShape)
                 .verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(title, style = Heading)
+            Text(title, style = Title)
             content()
         }
     }

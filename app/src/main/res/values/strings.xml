@@ -11,8 +11,6 @@
     <string name="credit_role_libs">Libraries linked into nfqws2</string>
     <string name="credit_role_engine">DPI bypass engine</string>
     <string name="credit_role_strategies">Strategies, Lua scripts, domain lists</string>
-    <string name="credit_role_app">App code written with AI</string>
-    <string name="credit_role_owner">Idea, testing, decisions</string>
 
     <string name="home">Home</string>
     <string name="strategies">Strategies</string>
@@ -32,6 +30,8 @@
     <string name="stopping">Stopping</string>
     <string name="stopped">Off</string>
     <string name="running">On</string>
+    <string name="bypass_running">Bypass on</string>
+    <string name="bypass_stopped">Bypass off</string>
     <string name="tap_to_start">Tap to start</string>
     <string name="uptime">Up %1$02d:%2$02d:%3$02d</string>
     <string name="root_prompt">Grant root access in %1$s.</string>
